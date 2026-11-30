@@ -55,3 +55,11 @@ docker compose -f docker/prod/compose.yaml down
 
 The API is published on port `8000`.
 
+## SQL queries
+
+`sqlx::query!` checks SQL against the schema while compiling. Builds read the cached results in `.sqlx/` (`.cargo/config.toml` sets `SQLX_OFFLINE=true`), so CI and Docker builds need no database. After adding or changing a query or a migration, refresh the cache against a migrated database and commit it:
+
+```bash
+sqlx migrate run
+cargo sqlx prepare -- --all-targets
+```
