@@ -6,6 +6,9 @@ const DEFAULT_PORT: u16 = 8000;
 pub struct Config {
     pub port: u16,
     pub database_url: String,
+    pub app_url: String,
+    pub smtp_url: String,
+    pub smtp_from: String,
     pub data_encryption_key: SecretKey,
     pub data_hmac_key: SecretKey,
 }
@@ -40,14 +43,12 @@ impl Config {
             },
         };
 
-        let database_url = match lookup("DATABASE_URL") {
-            Some(value) if !value.trim().is_empty() => value,
-            _ => {
-                return Err(ConfigError::Missing {
-                    name: "DATABASE_URL",
-                });
-            }
-        };
+        let database_url = read_required(&lookup, "DATABASE_URL")?;
+        let app_url = read_required(&lookup, "APP_URL")?
+            .trim_end_matches('/')
+            .to_string();
+        let smtp_url = read_required(&lookup, "SMTP_URL")?;
+        let smtp_from = read_required(&lookup, "SMTP_FROM")?;
 
         let data_encryption_key = read_key(&lookup, "DATA_ENCRYPTION_KEY")?;
         let data_hmac_key = read_key(&lookup, "DATA_HMAC_KEY")?;
@@ -55,9 +56,22 @@ impl Config {
         Ok(Config {
             port,
             database_url,
+            app_url,
+            smtp_url,
+            smtp_from,
             data_encryption_key,
             data_hmac_key,
         })
+    }
+}
+
+fn read_required(
+    lookup: &impl Fn(&str) -> Option<String>,
+    name: &'static str,
+) -> Result<String, ConfigError> {
+    match lookup(name) {
+        Some(value) if !value.trim().is_empty() => Ok(value),
+        _ => Err(ConfigError::Missing { name }),
     }
 }
 
@@ -84,8 +98,11 @@ mod tests {
     const ENCRYPTION_KEY: &str = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
     const HMAC_KEY: &str = "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=";
 
-    const VALID: [(&str, &str); 3] = [
+    const VALID: [(&str, &str); 6] = [
         ("DATABASE_URL", DATABASE_URL),
+        ("APP_URL", "https://dreamday.example/"),
+        ("SMTP_URL", "smtp://localhost:1025"),
+        ("SMTP_FROM", "Dreamday <no-reply@dreamday.example>"),
         ("DATA_ENCRYPTION_KEY", ENCRYPTION_KEY),
         ("DATA_HMAC_KEY", HMAC_KEY),
     ];
@@ -160,6 +177,29 @@ mod tests {
                 name: "DATABASE_URL"
             }
         );
+    }
+
+    #[test]
+    fn reads_app_url_without_a_trailing_slash() {
+        let config = config_with(&[]).unwrap();
+
+        assert_eq!(config.app_url, "https://dreamday.example");
+    }
+
+    #[test]
+    fn rejects_missing_app_url() {
+        let error = config_with(&[("APP_URL", None)]).unwrap_err();
+
+        assert_eq!(error, ConfigError::Missing { name: "APP_URL" });
+    }
+
+    #[test]
+    fn rejects_missing_smtp_settings() {
+        for name in ["SMTP_URL", "SMTP_FROM"] {
+            let error = config_with(&[(name, None)]).unwrap_err();
+
+            assert_eq!(error, ConfigError::Missing { name });
+        }
     }
 
     #[test]

@@ -18,6 +18,12 @@ services:
       timeout: 5s
       retries: 10
 
+  backend-mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
   backend:
     image: dreamday-backend:dev
     build:
@@ -32,6 +38,8 @@ services:
     depends_on:
       backend-db:
         condition: service_healthy
+      backend-mailpit:
+        condition: service_started
     init: true
 
 volumes:

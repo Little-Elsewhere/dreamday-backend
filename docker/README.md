@@ -22,6 +22,8 @@ cp docker/dev/.env.example docker/dev/.env
 | `APP_PORT` | Defaults to `8000` |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Only in `docker/dev/.env`; create the dev database. Keep them in sync with `DATABASE_URL` in `.env` and `docker/dev/.env` |
 | `DATABASE_URL` | Connection string the app and `cargo test` use |
+| `APP_URL` | Public URL of the frontend, used for links in emails |
+| `SMTP_URL`, `SMTP_FROM` | Mail server as a `smtp://` or `smtps://` URL, and the sender. Development sends to the dev `backend-mailpit` service |
 | `DATA_ENCRYPTION_KEY`, `DATA_HMAC_KEY` | 32 random bytes in base64 each; generate every key with `openssl rand -base64 32` and never commit one. Personal data is encrypted with them; the app refuses to start without them. Each environment gets its own pair; back up the production pair outside the server, because losing it makes stored personal data unreadable |
 
 ## Development
@@ -32,6 +34,7 @@ docker compose -f docker/dev/compose.yaml up --build
 
 - API: <http://localhost:8000>
 - Postgres: `localhost:5432` (also used by `cargo test` on the host)
+- Mailpit inbox: <http://localhost:8025>
 
 The source tree is bind-mounted into the container, and `watchexec` recompiles and restarts the API whenever `src/`, `migrations/`, `Cargo.toml` or `Cargo.lock` changes. After changing dependencies, also rebuild with `up --build` so they are cached in the image instead of being recompiled each time the container is recreated.
 
@@ -51,3 +54,4 @@ docker compose -f docker/prod/compose.yaml down
 ```
 
 The API is published on port `8000`.
+

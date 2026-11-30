@@ -6,6 +6,7 @@ use dreamday_backend::build_router;
 use dreamday_backend::shared::clock::SystemClock;
 use dreamday_backend::shared::config::Config;
 use dreamday_backend::shared::db;
+use dreamday_backend::shared::mailer::SmtpMailer;
 use dreamday_backend::shared::state::AppState;
 use tokio::net::TcpListener;
 
@@ -21,6 +22,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         }
     };
 
+    let mailer = SmtpMailer::new(&config.smtp_url, &config.smtp_from)?;
     let pool = db::connect(&config.database_url).await?;
     db::migrate(&pool).await?;
     tracing::info!("database migrations are up to date");
@@ -30,6 +32,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         config: Arc::new(config),
         clock: Arc::new(SystemClock),
         db: pool,
+        mailer: Arc::new(mailer),
     };
 
     let listener = TcpListener::bind(address).await?;
