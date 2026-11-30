@@ -1,3 +1,4 @@
+mod auth;
 pub mod health;
 pub mod shared;
 
@@ -9,6 +10,7 @@ use crate::shared::state::AppState;
 pub fn build_router(state: AppState) -> Router {
     Router::new()
         .merge(health::router())
+        .merge(auth::router())
         .fallback(not_found)
         .with_state(state)
 }
