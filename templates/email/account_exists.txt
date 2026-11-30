@@ -1,0 +1,15 @@
+{% if vi -%}
+Ai đó vừa đăng ký Dreamday bằng email này, nhưng bạn đã có tài khoản.
+
+Đăng nhập: {{ login_link }}
+Quên mật khẩu: {{ reset_link }}
+
+Nếu không phải bạn, hãy bỏ qua email này.
+{%- else -%}
+Someone just tried to sign up for Dreamday with this email, but you already have an account.
+
+Log in: {{ login_link }}
+Forgot your password: {{ reset_link }}
+
+If this was not you, you can ignore this email.
+{%- endif %}
