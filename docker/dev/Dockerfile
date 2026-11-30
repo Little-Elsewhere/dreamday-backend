@@ -24,4 +24,4 @@ COPY . .
 
 EXPOSE 8000
 
-CMD ["watchexec", "--restart", "--watch", "src", "--watch", "migrations", "--watch", "Cargo.toml", "--watch", "Cargo.lock", "--", "cargo", "run"]
+CMD ["watchexec", "--restart", "--watch", "src", "--watch", "migrations", "--watch", "templates", "--watch", ".sqlx", "--watch", "Cargo.toml", "--watch", "Cargo.lock", "--", "cargo", "run"]
