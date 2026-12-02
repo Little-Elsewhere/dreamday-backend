@@ -1,8 +1,9 @@
 use std::sync::Mutex;
 
+use async_trait::async_trait;
 use lettre::message::Mailbox;
 use lettre::message::header::ContentType;
-use lettre::{Message, SmtpTransport, Transport};
+use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Email {
@@ -15,8 +16,9 @@ pub struct Email {
 #[error("email could not be sent: {0}")]
 pub struct MailError(pub String);
 
+#[async_trait]
 pub trait Mailer: Send + Sync {
-    fn send(&self, email: &Email) -> Result<(), MailError>;
+    async fn send(&self, email: &Email) -> Result<(), MailError>;
 }
 
 #[derive(Default)]
@@ -30,21 +32,22 @@ impl FakeMailer {
     }
 }
 
+#[async_trait]
 impl Mailer for FakeMailer {
-    fn send(&self, email: &Email) -> Result<(), MailError> {
+    async fn send(&self, email: &Email) -> Result<(), MailError> {
         self.sent.lock().unwrap().push(email.clone());
         Ok(())
     }
 }
 
 pub struct SmtpMailer {
-    transport: SmtpTransport,
+    transport: AsyncSmtpTransport<Tokio1Executor>,
     from: Mailbox,
 }
 
 impl SmtpMailer {
     pub fn new(url: &str, from: &str) -> Result<SmtpMailer, MailError> {
-        let transport = SmtpTransport::from_url(url)
+        let transport = AsyncSmtpTransport::<Tokio1Executor>::from_url(url)
             .map_err(|error| MailError(error.to_string()))?
             .build();
         let from = from
@@ -54,8 +57,9 @@ impl SmtpMailer {
     }
 }
 
+#[async_trait]
 impl Mailer for SmtpMailer {
-    fn send(&self, email: &Email) -> Result<(), MailError> {
+    async fn send(&self, email: &Email) -> Result<(), MailError> {
         let to = email
             .to
             .parse()
@@ -68,7 +72,8 @@ impl Mailer for SmtpMailer {
             .body(email.body.clone())
             .map_err(|error| MailError(error.to_string()))?;
         self.transport
-            .send(&message)
+            .send(message)
+            .await
             .map_err(|error| MailError(error.to_string()))?;
         Ok(())
     }
