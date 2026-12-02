@@ -43,6 +43,15 @@ async fn get_password_hash(app: &TestApp) -> String {
         .unwrap()
 }
 
+async fn count_active_verification_tokens(app: &TestApp) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM email_tokens WHERE purpose = 'verify_email' AND revoked_at IS NULL",
+    )
+    .fetch_one(&app.db)
+    .await
+    .unwrap()
+}
+
 fn assert_rejected(response: &helpers::TestResponse, field: &str, codes: &[&str]) {
     assert_eq!(response.status, StatusCode::UNPROCESSABLE_ENTITY);
     let body = response.json();
@@ -117,6 +126,7 @@ async fn user_auth_s4_registering_an_unverified_email_resends_verification(db: P
     assert_eq!(second.body, first.body);
     assert_eq!(count_users(&app).await, 1);
     assert_eq!(get_password_hash(&app).await, hash_before);
+    assert_eq!(count_active_verification_tokens(&app).await, 1);
     let emails = app.wait_for_emails(2).await;
     assert_eq!(emails[1].to, "an@example.com");
     assert!(
@@ -139,6 +149,7 @@ async fn user_auth_r2_concurrent_registrations_of_one_email_are_all_accepted(db:
         assert_eq!(response.unwrap().status, StatusCode::ACCEPTED);
     }
     assert_eq!(count_users(&app).await, 1);
+    assert_eq!(count_active_verification_tokens(&app).await, 1);
     let emails = app.wait_for_emails(5).await;
     assert!(emails.iter().all(|email| email.to == "an@example.com"));
 }
