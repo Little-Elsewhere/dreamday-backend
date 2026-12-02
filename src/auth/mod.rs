@@ -1,3 +1,4 @@
+mod db;
 mod dto;
 mod model;
 mod routes;
