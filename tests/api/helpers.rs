@@ -15,6 +15,7 @@ use http_body_util::BodyExt;
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::PgPool;
+use tokio_util::task::TaskTracker;
 use tower::ServiceExt;
 
 const ENCRYPTION_KEY: &str = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
@@ -60,6 +61,7 @@ pub fn build_test_app(db: PgPool) -> TestApp {
         clock: clock.clone(),
         db: db.clone(),
         mailer: mailer.clone(),
+        background_tasks: TaskTracker::new(),
     };
 
     TestApp {
