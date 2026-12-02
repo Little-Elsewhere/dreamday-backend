@@ -69,8 +69,8 @@ pub fn render_account_exists_email(
 
 pub fn send_in_background(state: &AppState, email: Email) {
     let mailer = state.mailer.clone();
-    tokio::task::spawn_blocking(move || {
-        if let Err(error) = mailer.send(&email) {
+    state.background_tasks.spawn(async move {
+        if let Err(error) = mailer.send(&email).await {
             tracing::error!(%error, "email was not sent");
         }
     });

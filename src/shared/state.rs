@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use sqlx::PgPool;
+use tokio_util::task::TaskTracker;
 
 use crate::shared::clock::Clock;
 use crate::shared::config::Config;
@@ -12,4 +13,5 @@ pub struct AppState {
     pub clock: Arc<dyn Clock>,
     pub db: PgPool,
     pub mailer: Arc<dyn Mailer>,
+    pub background_tasks: TaskTracker,
 }
