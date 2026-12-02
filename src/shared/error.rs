@@ -1,11 +1,13 @@
 use std::collections::BTreeMap;
+use std::error::Error;
 
 use axum::Json;
+use axum::extract::rejection::JsonRejection;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FieldErrorCode {
     EmailInvalid,
@@ -23,15 +25,48 @@ pub type FieldErrors = BTreeMap<&'static str, Vec<FieldErrorCode>>;
 pub enum AppError {
     #[error("not found")]
     NotFound,
+    #[error("request body could not be read")]
+    InvalidBody,
+    #[error("request body is too large")]
+    PayloadTooLarge,
     #[error("validation failed")]
     Validation(FieldErrors),
     #[error("internal error: {0}")]
-    Internal(String),
+    Internal(Box<dyn Error + Send + Sync>),
+}
+
+impl From<JsonRejection> for AppError {
+    fn from(rejection: JsonRejection) -> AppError {
+        tracing::debug!(%rejection, "request body could not be read");
+        if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE {
+            AppError::PayloadTooLarge
+        } else {
+            AppError::InvalidBody
+        }
+    }
 }
 
 impl From<sqlx::Error> for AppError {
     fn from(error: sqlx::Error) -> AppError {
-        AppError::Internal(error.to_string())
+        AppError::Internal(Box::new(error))
+    }
+}
+
+impl From<askama::Error> for AppError {
+    fn from(error: askama::Error) -> AppError {
+        AppError::Internal(Box::new(error))
+    }
+}
+
+impl From<argon2::password_hash::Error> for AppError {
+    fn from(error: argon2::password_hash::Error) -> AppError {
+        AppError::Internal(Box::new(error))
+    }
+}
+
+impl From<tokio::task::JoinError> for AppError {
+    fn from(error: tokio::task::JoinError) -> AppError {
+        AppError::Internal(Box::new(error))
     }
 }
 
@@ -46,13 +81,16 @@ impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         let (status, code, fields) = match self {
             AppError::NotFound => (StatusCode::NOT_FOUND, "not_found", None),
+            AppError::InvalidBody => (StatusCode::BAD_REQUEST, "invalid_body", None),
+            AppError::PayloadTooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", None),
             AppError::Validation(fields) => (
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "validation_failed",
                 Some(fields),
             ),
-            AppError::Internal(detail) => {
-                tracing::error!(detail, "internal error");
+            AppError::Internal(source) => {
+                let source: &(dyn Error + 'static) = &*source;
+                tracing::error!(error = source, "internal error");
                 (StatusCode::INTERNAL_SERVER_ERROR, "internal_error", None)
             }
         };
@@ -76,6 +114,7 @@ mod tests {
             FieldErrorCode::PasswordMissingDigit,
             FieldErrorCode::PasswordMissingSpecial,
         ];
+
         assert_eq!(
             serde_json::to_value(codes).unwrap(),
             serde_json::json!([

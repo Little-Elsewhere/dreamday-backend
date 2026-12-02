@@ -15,7 +15,7 @@ unimplemented = "deny"
 aes-gcm = "0.11.1"
 argon2 = "0.6.0"
 askama = "0.16.1"
-axum = "0.8.9"
+axum = { version = "0.8.9", features = ["macros"] }
 base64 = "0.23.1"
 chrono = "0.4.45"
 getrandom = "0.4.3"

@@ -108,14 +108,13 @@ async fn issue_verification_token(
 }
 
 async fn hash_password(password: Password) -> Result<String, AppError> {
-    tokio::task::spawn_blocking(move || {
+    let hash = tokio::task::spawn_blocking(move || {
         Argon2::default()
             .hash_password(password.as_str().as_bytes())
             .map(|hash| hash.to_string())
-            .map_err(|error| AppError::Internal(error.to_string()))
     })
-    .await
-    .map_err(|error| AppError::Internal(error.to_string()))?
+    .await??;
+    Ok(hash)
 }
 
 fn new_token() -> (String, Vec<u8>) {
@@ -141,8 +140,7 @@ fn send_verification(
         vi: locale == Locale::Vi,
         link: &link,
     }
-    .render()
-    .map_err(|error| AppError::Internal(error.to_string()))?;
+    .render()?;
     let subject = match locale {
         Locale::Vi => "Xác thực email Dreamday",
         Locale::En => "Verify your Dreamday email",
@@ -158,8 +156,7 @@ fn send_account_exists(state: &AppState, email: &str, locale: Locale) -> Result<
         login_link: &format!("{base}/login"),
         reset_link: &format!("{base}/forgot-password"),
     }
-    .render()
-    .map_err(|error| AppError::Internal(error.to_string()))?;
+    .render()?;
     let subject = match locale {
         Locale::Vi => "Bạn đã có tài khoản Dreamday",
         Locale::En => "You already have a Dreamday account",
