@@ -1,12 +1,131 @@
+use std::fmt;
 use std::ops::RangeInclusive;
 
-use axum::http::HeaderMap;
-use axum::http::header::ACCEPT_LANGUAGE;
 use chrono::{DateTime, Utc};
 use unicode_normalization::UnicodeNormalization;
 use uuid::Uuid;
 
-use crate::shared::error::FieldErrorCode;
+use crate::auth::dto::RegisterRequest;
+use crate::shared::error::{FieldErrorCode, FieldErrors};
+
+const DISPLAY_NAME_LENGTH: RangeInclusive<usize> = 1..=50;
+const PASSWORD_LENGTH: RangeInclusive<usize> = 8..=128;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EmailAddress(String);
+
+impl EmailAddress {
+    pub fn parse(value: &str) -> Result<EmailAddress, Vec<FieldErrorCode>> {
+        let email = value.trim().to_lowercase();
+        match email.parse::<lettre::Address>() {
+            Ok(address) if address.domain().contains('.') => Ok(EmailAddress(email)),
+            _ => Err(vec![FieldErrorCode::EmailInvalid]),
+        }
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DisplayName(String);
+
+impl DisplayName {
+    pub fn parse(value: &str) -> Result<DisplayName, Vec<FieldErrorCode>> {
+        let name: String = value.trim().nfc().collect();
+        if DISPLAY_NAME_LENGTH.contains(&name.chars().count()) {
+            Ok(DisplayName(name))
+        } else {
+            Err(vec![FieldErrorCode::DisplayNameLength])
+        }
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+pub struct Password(String);
+
+impl fmt::Debug for Password {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Password(..)")
+    }
+}
+
+impl Password {
+    pub fn parse(value: &str) -> Result<Password, Vec<FieldErrorCode>> {
+        let password: String = value.nfc().collect();
+        let mut errors = Vec::new();
+        if !PASSWORD_LENGTH.contains(&password.chars().count()) {
+            errors.push(FieldErrorCode::PasswordLength);
+        }
+        if !password.chars().any(char::is_uppercase) {
+            errors.push(FieldErrorCode::PasswordMissingUppercase);
+        }
+        if !password.chars().any(char::is_lowercase) {
+            errors.push(FieldErrorCode::PasswordMissingLowercase);
+        }
+        if !password.chars().any(char::is_numeric) {
+            errors.push(FieldErrorCode::PasswordMissingDigit);
+        }
+        if !password
+            .chars()
+            .any(|c| !c.is_alphanumeric() && !c.is_whitespace())
+        {
+            errors.push(FieldErrorCode::PasswordMissingSpecial);
+        }
+
+        if errors.is_empty() {
+            Ok(Password(password))
+        } else {
+            Err(errors)
+        }
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+#[derive(Debug)]
+pub struct Registration {
+    pub email: EmailAddress,
+    pub password: Password,
+    pub display_name: DisplayName,
+}
+
+impl TryFrom<RegisterRequest> for Registration {
+    type Error = FieldErrors;
+
+    fn try_from(request: RegisterRequest) -> Result<Registration, FieldErrors> {
+        let email = EmailAddress::parse(&request.email);
+        let password = Password::parse(&request.password);
+        let display_name = DisplayName::parse(&request.display_name);
+
+        match (email, password, display_name) {
+            (Ok(email), Ok(password), Ok(display_name)) => Ok(Registration {
+                email,
+                password,
+                display_name,
+            }),
+            (email, password, display_name) => {
+                let mut errors = FieldErrors::new();
+                if let Err(codes) = email {
+                    errors.insert("email", codes);
+                }
+                if let Err(codes) = password {
+                    errors.insert("password", codes);
+                }
+                if let Err(codes) = display_name {
+                    errors.insert("display_name", codes);
+                }
+                Err(errors)
+            }
+        }
+    }
+}
 
 pub struct NewUser {
     pub email_ciphertext: Vec<u8>,
@@ -42,123 +161,18 @@ impl TokenPurpose {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
-pub enum Locale {
-    Vi,
-    En,
-}
-
-impl Locale {
-    pub fn from_headers(headers: &HeaderMap) -> Locale {
-        let language = headers
-            .get(ACCEPT_LANGUAGE)
-            .and_then(|value| value.to_str().ok())
-            .unwrap_or("");
-        if language.trim_start().to_ascii_lowercase().starts_with("vi") {
-            Locale::Vi
-        } else {
-            Locale::En
-        }
-    }
-
-    pub fn code(self) -> &'static str {
-        match self {
-            Locale::Vi => "vi",
-            Locale::En => "en",
-        }
-    }
-}
-
-const DISPLAY_NAME_LENGTH: RangeInclusive<usize> = 1..=50;
-const PASSWORD_LENGTH: RangeInclusive<usize> = 8..=128;
-
-#[derive(Debug, PartialEq)]
-pub struct EmailAddress(String);
-
-impl EmailAddress {
-    pub fn parse(raw: &str) -> Result<EmailAddress, Vec<FieldErrorCode>> {
-        let email = raw.trim().to_lowercase();
-        match email.parse::<lettre::Address>() {
-            Ok(address) if address.domain().contains('.') => Ok(EmailAddress(email)),
-            _ => Err(vec![FieldErrorCode::EmailInvalid]),
-        }
-    }
-
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-pub struct Password(String);
-
-impl Password {
-    pub fn parse(raw: &str) -> Result<Password, Vec<FieldErrorCode>> {
-        let password: String = raw.nfc().collect();
-        let mut errors = Vec::new();
-        if !PASSWORD_LENGTH.contains(&password.chars().count()) {
-            errors.push(FieldErrorCode::PasswordLength);
-        }
-        if !password.chars().any(char::is_uppercase) {
-            errors.push(FieldErrorCode::PasswordMissingUppercase);
-        }
-        if !password.chars().any(char::is_lowercase) {
-            errors.push(FieldErrorCode::PasswordMissingLowercase);
-        }
-        if !password.chars().any(char::is_numeric) {
-            errors.push(FieldErrorCode::PasswordMissingDigit);
-        }
-        if !password.chars().any(is_special_character) {
-            errors.push(FieldErrorCode::PasswordMissingSpecial);
-        }
-
-        if errors.is_empty() {
-            Ok(Password(password))
-        } else {
-            Err(errors)
-        }
-    }
-
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-fn is_special_character(character: char) -> bool {
-    !character.is_alphanumeric() && !character.is_whitespace()
-}
-
-#[derive(Debug, PartialEq)]
-pub struct DisplayName(String);
-
-impl DisplayName {
-    pub fn parse(raw: &str) -> Result<DisplayName, Vec<FieldErrorCode>> {
-        let display_name: String = raw.trim().nfc().collect();
-        if DISPLAY_NAME_LENGTH.contains(&display_name.chars().count()) {
-            Ok(DisplayName(display_name))
-        } else {
-            Err(vec![FieldErrorCode::DisplayNameLength])
-        }
-    }
-
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-pub struct Registration {
-    pub email: EmailAddress,
-    pub password: Password,
-    pub display_name: DisplayName,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::error::FieldErrorCode::EmailInvalid;
+    use crate::shared::error::FieldErrorCode::{
+        DisplayNameLength, EmailInvalid, PasswordLength, PasswordMissingDigit,
+        PasswordMissingLowercase, PasswordMissingSpecial, PasswordMissingUppercase,
+    };
 
     #[test]
     fn email_is_trimmed_and_lowercased() {
-        let email = EmailAddress::parse(" An@Example.com ").unwrap();
+        let email = EmailAddress::parse(" An@Example.COM ").unwrap();
+
         assert_eq!(email.as_str(), "an@example.com");
     }
 
@@ -214,49 +228,128 @@ mod tests {
     }
 
     #[test]
-    fn email_without_a_domain_is_rejected() {
-        assert_eq!(
-            EmailAddress::parse("an@"),
-            Err(vec![FieldErrorCode::EmailInvalid])
-        );
+    fn display_name_is_trimmed_and_nfc_normalized() {
+        let decomposed = " Nguye\u{302}\u{303}n An ";
+
+        let name = DisplayName::parse(decomposed).unwrap();
+
+        assert_eq!(name.as_str(), "Nguyễn An");
     }
 
     #[test]
-    fn password_reports_every_missing_rule() {
+    fn display_name_must_have_1_to_50_characters() {
+        assert!(DisplayName::parse(&"ễ".repeat(50)).is_ok());
+        for name in ["", "   ", &"a".repeat(51)] {
+            assert_eq!(
+                DisplayName::parse(name).unwrap_err(),
+                vec![DisplayNameLength],
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn password_is_nfc_normalized_but_not_trimmed() {
+        let password = Password::parse(" Đa\u{300} Lạt 2026! ").unwrap();
+
+        assert_eq!(password.as_str(), " Đà Lạt 2026! ");
+    }
+
+    #[test]
+    fn password_debug_output_hides_the_password() {
+        let password = Password::parse("Dalat@2026").unwrap();
+
+        assert_eq!(format!("{password:?}"), "Password(..)");
+    }
+
+    #[test]
+    fn password_must_have_8_to_128_characters() {
+        assert!(Password::parse("Dl@t1234").is_ok());
+        assert!(Password::parse(&format!("Dl@t1{}", "a".repeat(123))).is_ok());
         assert_eq!(
-            Password::parse("dalatmuadong").err(),
-            Some(vec![
-                FieldErrorCode::PasswordMissingUppercase,
-                FieldErrorCode::PasswordMissingDigit,
-                FieldErrorCode::PasswordMissingSpecial,
-            ])
+            Password::parse("Dl@t123").unwrap_err(),
+            vec![PasswordLength]
+        );
+        assert_eq!(
+            Password::parse(&format!("Dl@t1{}", "a".repeat(124))).unwrap_err(),
+            vec![PasswordLength]
         );
     }
 
     #[test]
     fn password_length_counts_characters_after_nfc() {
         let decomposed = "Da\u{0323}lat@2026";
+
         let password = Password::parse(decomposed).unwrap();
+
         assert_eq!(password.as_str(), "Dạlat@2026");
         assert_eq!(password.as_str().chars().count(), 10);
     }
 
     #[test]
-    fn vietnamese_password_is_accepted() {
+    fn password_accepts_vietnamese_letters() {
         assert!(Password::parse("Đà Lạt mùa đông 2026!").is_ok());
     }
 
     #[test]
-    fn display_name_is_trimmed() {
-        let name = DisplayName::parse("  Bình Nguyễn  ").unwrap();
-        assert_eq!(name.as_str(), "Bình Nguyễn");
+    fn password_reports_every_missing_character_class() {
+        assert_eq!(
+            Password::parse("dalatmuadong").unwrap_err(),
+            vec![
+                PasswordMissingUppercase,
+                PasswordMissingDigit,
+                PasswordMissingSpecial
+            ]
+        );
+        assert_eq!(
+            Password::parse("DALAT@2026").unwrap_err(),
+            vec![PasswordMissingLowercase]
+        );
     }
 
     #[test]
-    fn display_name_of_only_spaces_is_rejected() {
+    fn password_does_not_count_spaces_as_special_characters() {
         assert_eq!(
-            DisplayName::parse("   "),
-            Err(vec![FieldErrorCode::DisplayNameLength])
+            Password::parse("Da lat 2026").unwrap_err(),
+            vec![PasswordMissingSpecial]
         );
+    }
+
+    #[test]
+    fn registration_reports_errors_of_every_field_at_once() {
+        let request = RegisterRequest {
+            email: "an@".to_string(),
+            password: "dalat".to_string(),
+            display_name: " ".to_string(),
+        };
+
+        let errors = Registration::try_from(request).unwrap_err();
+
+        assert_eq!(errors["email"], vec![EmailInvalid]);
+        assert_eq!(errors["display_name"], vec![DisplayNameLength]);
+        assert_eq!(
+            errors["password"],
+            vec![
+                PasswordLength,
+                PasswordMissingUppercase,
+                PasswordMissingDigit,
+                PasswordMissingSpecial
+            ]
+        );
+    }
+
+    #[test]
+    fn registration_keeps_the_parsed_values() {
+        let request = RegisterRequest {
+            email: "An@Example.com".to_string(),
+            password: "Dalat@2026".to_string(),
+            display_name: " An ".to_string(),
+        };
+
+        let registration = Registration::try_from(request).unwrap();
+
+        assert_eq!(registration.email.as_str(), "an@example.com");
+        assert_eq!(registration.password.as_str(), "Dalat@2026");
+        assert_eq!(registration.display_name.as_str(), "An");
     }
 }
