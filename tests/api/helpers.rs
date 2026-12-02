@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -41,12 +39,12 @@ impl TestResponse {
     }
 }
 
-pub fn start_time() -> DateTime<Utc> {
+pub fn get_start_time() -> DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 1, 15, 9, 0, 0).unwrap()
 }
 
-pub fn test_app(db: PgPool) -> TestApp {
-    let clock = Arc::new(FakeClock::new(start_time()));
+pub fn build_test_app(db: PgPool) -> TestApp {
+    let clock = Arc::new(FakeClock::new(get_start_time()));
     let mailer = Arc::new(FakeMailer::default());
     let state = AppState {
         config: Arc::new(Config {
