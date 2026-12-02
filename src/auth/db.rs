@@ -1,7 +1,8 @@
+use chrono::{DateTime, Utc};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use crate::auth::model::{NewEmailToken, NewUser, RegisteredUser};
+use crate::auth::model::{NewEmailToken, NewUser, RegisteredUser, TokenPurpose};
 
 pub async fn insert_user_unless_email_exists(
     conn: &mut PgConnection,
@@ -22,17 +23,35 @@ pub async fn insert_user_unless_email_exists(
     .await
 }
 
-pub async fn get_user_by_email_hmac(
+pub async fn lock_user_by_email_hmac(
     conn: &mut PgConnection,
     email_hmac: &[u8],
 ) -> Result<RegisteredUser, sqlx::Error> {
     sqlx::query_as!(
         RegisteredUser,
-        "SELECT id, email_verified_at FROM users WHERE email_hmac = $1",
+        "SELECT id, email_verified_at FROM users WHERE email_hmac = $1 FOR UPDATE",
         email_hmac
     )
     .fetch_one(conn)
     .await
+}
+
+pub async fn revoke_email_tokens(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    purpose: TokenPurpose,
+    revoked_at: DateTime<Utc>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE email_tokens SET revoked_at = $3
+         WHERE user_id = $1 AND purpose = $2 AND consumed_at IS NULL AND revoked_at IS NULL",
+        user_id,
+        purpose.as_str(),
+        revoked_at
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 pub async fn insert_email_token(
