@@ -3,18 +3,25 @@ use argon2::password_hash::PasswordHasher;
 use askama::Template;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use chrono::TimeDelta;
+use chrono::{DateTime, TimeDelta, Utc};
 use sha2::{Digest, Sha256};
+use sqlx::PgConnection;
 use uuid::Uuid;
 
+use crate::auth::db;
 use crate::auth::dto::RegisterRequest;
-use crate::auth::model::{Locale, Password, RegisteredUser, Registration, TokenPurpose};
+use crate::auth::model::{Locale, NewEmailToken, NewUser, Password, Registration, TokenPurpose};
 use crate::shared::crypto;
 use crate::shared::error::AppError;
 use crate::shared::mailer::Email;
 use crate::shared::state::AppState;
 
 const EMAIL_TOKEN_LIFETIME: TimeDelta = TimeDelta::minutes(15);
+
+enum RegistrationNotice {
+    VerifyEmail { token: String },
+    AccountExists,
+}
 
 #[derive(Template)]
 #[template(path = "email/verify_email.txt")]
@@ -41,37 +48,63 @@ pub async fn register(
     let email_hmac = crypto::hmac(&state.config.data_hmac_key, registration.email.as_str());
 
     let now = state.clock.now();
-    let inserted_id = sqlx::query_scalar!(
-        "INSERT INTO users (email_ciphertext, email_hmac, password_hash, display_name_ciphertext, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $5)
-         ON CONFLICT (email_hmac) DO NOTHING
-         RETURNING id",
-        crypto::encrypt(&state.config.data_encryption_key, registration.email.as_str()),
+    let new_user = NewUser {
+        email_ciphertext: crypto::encrypt(
+            &state.config.data_encryption_key,
+            registration.email.as_str(),
+        ),
         email_hmac,
         password_hash,
-        crypto::encrypt(&state.config.data_encryption_key, registration.display_name.as_str()),
-        now
-    )
-    .fetch_optional(&state.db)
-    .await?;
+        display_name_ciphertext: crypto::encrypt(
+            &state.config.data_encryption_key,
+            registration.display_name.as_str(),
+        ),
+        created_at: now,
+    };
 
-    if let Some(user_id) = inserted_id {
-        return send_verification(state, user_id, registration.email.as_str(), locale).await;
+    let mut tx = state.db.begin().await?;
+    let notice = match db::insert_user_unless_email_exists(&mut tx, &new_user).await? {
+        Some(user_id) => RegistrationNotice::VerifyEmail {
+            token: issue_verification_token(&mut tx, user_id, now).await?,
+        },
+        None => {
+            let existing = db::get_user_by_email_hmac(&mut tx, &new_user.email_hmac).await?;
+            if existing.email_verified_at.is_some() {
+                RegistrationNotice::AccountExists
+            } else {
+                RegistrationNotice::VerifyEmail {
+                    token: issue_verification_token(&mut tx, existing.id, now).await?,
+                }
+            }
+        }
+    };
+    tx.commit().await?;
+
+    match notice {
+        RegistrationNotice::VerifyEmail { token } => {
+            send_verification(state, registration.email.as_str(), &token, locale)
+        }
+        RegistrationNotice::AccountExists => {
+            send_account_exists(state, registration.email.as_str(), locale)
+        }
     }
+}
 
-    let existing = sqlx::query_as!(
-        RegisteredUser,
-        "SELECT id, email_verified_at FROM users WHERE email_hmac = $1",
-        email_hmac
-    )
-    .fetch_one(&state.db)
-    .await?;
-
-    if existing.email_verified_at.is_some() {
-        send_account_exists(state, registration.email.as_str(), locale)
-    } else {
-        send_verification(state, existing.id, registration.email.as_str(), locale).await
-    }
+async fn issue_verification_token(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    now: DateTime<Utc>,
+) -> Result<String, sqlx::Error> {
+    let (token, token_hash) = new_token();
+    let email_token = NewEmailToken {
+        user_id,
+        purpose: TokenPurpose::VerifyEmail,
+        token_hash,
+        created_at: now,
+        expires_at: now + EMAIL_TOKEN_LIFETIME,
+    };
+    db::insert_email_token(conn, &email_token).await?;
+    Ok(token)
 }
 
 async fn hash_password(password: Password) -> Result<String, AppError> {
@@ -93,26 +126,12 @@ fn new_token() -> (String, Vec<u8>) {
     (token, hash)
 }
 
-async fn send_verification(
+fn send_verification(
     state: &AppState,
-    user_id: Uuid,
     email: &str,
+    token: &str,
     locale: Locale,
 ) -> Result<(), AppError> {
-    let (token, token_hash) = new_token();
-    let now = state.clock.now();
-    sqlx::query!(
-        "INSERT INTO email_tokens (user_id, purpose, token_hash, created_at, expires_at)
-         VALUES ($1, $2, $3, $4, $5)",
-        user_id,
-        TokenPurpose::VerifyEmail.as_str(),
-        token_hash,
-        now,
-        now + EMAIL_TOKEN_LIFETIME
-    )
-    .execute(&state.db)
-    .await?;
-
     let link = format!(
         "{}/{}/verify-email?token={token}",
         state.config.app_url,

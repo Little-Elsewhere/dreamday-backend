@@ -8,9 +8,25 @@ use uuid::Uuid;
 
 use crate::shared::error::FieldErrorCode;
 
+pub struct NewUser {
+    pub email_ciphertext: Vec<u8>,
+    pub email_hmac: Vec<u8>,
+    pub password_hash: String,
+    pub display_name_ciphertext: Vec<u8>,
+    pub created_at: DateTime<Utc>,
+}
+
 pub struct RegisteredUser {
     pub id: Uuid,
     pub email_verified_at: Option<DateTime<Utc>>,
+}
+
+pub struct NewEmailToken {
+    pub user_id: Uuid,
+    pub purpose: TokenPurpose,
+    pub token_hash: Vec<u8>,
+    pub created_at: DateTime<Utc>,
+    pub expires_at: DateTime<Utc>,
 }
 
 #[derive(Clone, Copy)]
