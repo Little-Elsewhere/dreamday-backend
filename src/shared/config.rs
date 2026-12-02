@@ -1,13 +1,15 @@
+use secrecy::SecretString;
+
 use crate::shared::crypto::SecretKey;
 
 const DEFAULT_PORT: u16 = 8000;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct Config {
     pub port: u16,
-    pub database_url: String,
+    pub database_url: SecretString,
     pub app_url: String,
-    pub smtp_url: String,
+    pub smtp_url: SecretString,
     pub smtp_from: String,
     pub data_encryption_key: SecretKey,
     pub data_hmac_key: SecretKey,
@@ -43,11 +45,11 @@ impl Config {
             },
         };
 
-        let database_url = read_required(&lookup, "DATABASE_URL")?;
+        let database_url = SecretString::from(read_required(&lookup, "DATABASE_URL")?);
         let app_url = read_required(&lookup, "APP_URL")?
             .trim_end_matches('/')
             .to_string();
-        let smtp_url = read_required(&lookup, "SMTP_URL")?;
+        let smtp_url = SecretString::from(read_required(&lookup, "SMTP_URL")?);
         let smtp_from = read_required(&lookup, "SMTP_FROM")?;
 
         let data_encryption_key = read_key(&lookup, "DATA_ENCRYPTION_KEY")?;
@@ -92,6 +94,8 @@ fn read_key(
 
 #[cfg(test)]
 mod tests {
+    use secrecy::ExposeSecret;
+
     use super::*;
 
     const DATABASE_URL: &str = "postgres://user:secret@localhost:5432/dreamday";
@@ -151,7 +155,17 @@ mod tests {
     fn reads_database_url() {
         let config = config_with(&[]).unwrap();
 
-        assert_eq!(config.database_url, DATABASE_URL);
+        assert_eq!(config.database_url.expose_secret(), DATABASE_URL);
+    }
+
+    #[test]
+    fn debug_output_hides_the_urls_with_passwords() {
+        let config = config_with(&[]).unwrap();
+
+        let debug = format!("{config:?}");
+
+        assert!(!debug.contains("secret"), "{debug}");
+        assert!(!debug.contains("smtp://localhost"), "{debug}");
     }
 
     #[test]

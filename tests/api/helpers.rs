@@ -12,6 +12,7 @@ use dreamday_backend::shared::crypto::SecretKey;
 use dreamday_backend::shared::mailer::{Email, FakeMailer};
 use dreamday_backend::shared::state::AppState;
 use http_body_util::BodyExt;
+use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -49,9 +50,9 @@ pub fn build_test_app(db: PgPool) -> TestApp {
     let state = AppState {
         config: Arc::new(Config {
             port: 0,
-            database_url: String::new(),
+            database_url: SecretString::from(""),
             app_url: APP_URL.to_string(),
-            smtp_url: String::new(),
+            smtp_url: SecretString::from(""),
             smtp_from: String::new(),
             data_encryption_key: SecretKey::from_base64(ENCRYPTION_KEY).unwrap(),
             data_hmac_key: SecretKey::from_base64(HMAC_KEY).unwrap(),
