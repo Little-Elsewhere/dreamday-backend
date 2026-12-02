@@ -1,10 +1,13 @@
 mod common;
 
+use std::sync::Arc;
+
 use axum::http::StatusCode;
 use chrono::TimeDelta;
 use common::{APP_URL, TestApp};
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use tokio::task::JoinSet;
 
 const VALID_PASSWORD: &str = "Dalat@2026";
 
@@ -120,6 +123,23 @@ async fn user_auth_s4_registering_an_unverified_email_resends_verification(db: P
             .body
             .contains(&format!("{APP_URL}/en/verify-email?token="))
     );
+}
+
+#[sqlx::test]
+async fn user_auth_r2_concurrent_registrations_of_one_email_are_all_accepted(db: PgPool) {
+    let app = Arc::new(common::test_app(db));
+    let mut requests = JoinSet::new();
+    for _ in 0..5 {
+        let app = app.clone();
+        requests.spawn(async move { register(&app, "an@example.com", VALID_PASSWORD, "An").await });
+    }
+
+    while let Some(response) = requests.join_next().await {
+        assert_eq!(response.unwrap().status, StatusCode::ACCEPTED);
+    }
+    assert_eq!(user_count(&app).await, 1);
+    let emails = app.wait_for_emails(5).await;
+    assert!(emails.iter().all(|email| email.to == "an@example.com"));
 }
 
 #[sqlx::test]

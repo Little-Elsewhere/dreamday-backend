@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO users (email_ciphertext, email_hmac, password_hash, display_name_ciphertext, created_at, updated_at)\n                 VALUES ($1, $2, $3, $4, $5, $5)\n                 RETURNING id",
+  "query": "INSERT INTO users (email_ciphertext, email_hmac, password_hash, display_name_ciphertext, created_at, updated_at)\n         VALUES ($1, $2, $3, $4, $5, $5)\n         ON CONFLICT (email_hmac) DO NOTHING\n         RETURNING id",
   "describe": {
     "columns": [
       {
@@ -28,5 +28,5 @@
       false
     ]
   },
-  "hash": "ae4ee4a741f02ff1778cea71a1dbdf5c1fa0371a72fb75ddd3fa044bd14fdf0f"
+  "hash": "3d137e4326d028273dfc16b3023b343a218a3db14feb19ffb4c8e199ae9cbc58"
 }

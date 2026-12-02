@@ -40,40 +40,38 @@ pub async fn register(
     let password_hash = hash_password(registration.password).await?;
     let email_hmac = crypto::hmac(&state.config.data_hmac_key, registration.email.as_str());
 
+    let now = state.clock.now();
+    let inserted_id = sqlx::query_scalar!(
+        "INSERT INTO users (email_ciphertext, email_hmac, password_hash, display_name_ciphertext, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $5)
+         ON CONFLICT (email_hmac) DO NOTHING
+         RETURNING id",
+        crypto::encrypt(&state.config.data_encryption_key, registration.email.as_str()),
+        email_hmac,
+        password_hash,
+        crypto::encrypt(&state.config.data_encryption_key, registration.display_name.as_str()),
+        now
+    )
+    .fetch_optional(&state.db)
+    .await?;
+
+    if let Some(user_id) = inserted_id {
+        return send_verification(state, user_id, registration.email.as_str(), locale).await;
+    }
+
     let existing = sqlx::query_as!(
         RegisteredUser,
         "SELECT id, email_verified_at FROM users WHERE email_hmac = $1",
         email_hmac
     )
-    .fetch_optional(&state.db)
+    .fetch_one(&state.db)
     .await?;
 
-    match existing {
-        None => {
-            let now = state.clock.now();
-            let user_id = sqlx::query_scalar!(
-                "INSERT INTO users (email_ciphertext, email_hmac, password_hash, display_name_ciphertext, created_at, updated_at)
-                 VALUES ($1, $2, $3, $4, $5, $5)
-                 RETURNING id",
-                crypto::encrypt(&state.config.data_encryption_key, registration.email.as_str()),
-                email_hmac,
-                password_hash,
-                crypto::encrypt(&state.config.data_encryption_key, registration.display_name.as_str()),
-                now
-            )
-            .fetch_one(&state.db)
-            .await?;
-            send_verification(state, user_id, registration.email.as_str(), locale).await?;
-        }
-        Some(user) if user.email_verified_at.is_some() => {
-            send_account_exists(state, registration.email.as_str(), locale)?;
-        }
-        Some(user) => {
-            send_verification(state, user.id, registration.email.as_str(), locale).await?;
-        }
+    if existing.email_verified_at.is_some() {
+        send_account_exists(state, registration.email.as_str(), locale)
+    } else {
+        send_verification(state, existing.id, registration.email.as_str(), locale).await
     }
-
-    Ok(())
 }
 
 async fn hash_password(password: Password) -> Result<String, AppError> {
