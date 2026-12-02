@@ -29,6 +29,8 @@ pub enum AppError {
     InvalidBody,
     #[error("request body is too large")]
     PayloadTooLarge,
+    #[error("request took too long")]
+    RequestTimeout,
     #[error("validation failed")]
     Validation(FieldErrors),
     #[error("internal error: {0}")]
@@ -89,6 +91,7 @@ impl IntoResponse for AppError {
             AppError::NotFound => (StatusCode::NOT_FOUND, "not_found", None),
             AppError::InvalidBody => (StatusCode::BAD_REQUEST, "invalid_body", None),
             AppError::PayloadTooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", None),
+            AppError::RequestTimeout => (StatusCode::REQUEST_TIMEOUT, "request_timeout", None),
             AppError::Validation(fields) => (
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "validation_failed",
