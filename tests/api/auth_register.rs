@@ -1,17 +1,17 @@
-mod common;
-
 use std::sync::Arc;
 
 use axum::http::StatusCode;
 use chrono::TimeDelta;
-use common::{APP_URL, TestApp};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tokio::task::JoinSet;
 
+use crate::helpers;
+use crate::helpers::{APP_URL, TestApp};
+
 const VALID_PASSWORD: &str = "Dalat@2026";
 
-fn registration(email: &str, password: &str, display_name: &str) -> Value {
+fn build_registration(email: &str, password: &str, display_name: &str) -> Value {
     json!({ "email": email, "password": password, "display_name": display_name })
 }
 
@@ -20,30 +20,30 @@ async fn register(
     email: &str,
     password: &str,
     display_name: &str,
-) -> common::TestResponse {
+) -> helpers::TestResponse {
     app.post_json(
         "/auth/register",
         "en",
-        registration(email, password, display_name),
+        build_registration(email, password, display_name),
     )
     .await
 }
 
-async fn user_count(app: &TestApp) -> i64 {
+async fn count_users(app: &TestApp) -> i64 {
     sqlx::query_scalar("SELECT count(*) FROM users")
         .fetch_one(&app.db)
         .await
         .unwrap()
 }
 
-async fn password_hash(app: &TestApp) -> String {
+async fn get_password_hash(app: &TestApp) -> String {
     sqlx::query_scalar("SELECT password_hash FROM users")
         .fetch_one(&app.db)
         .await
         .unwrap()
 }
 
-fn assert_rejected(response: &common::TestResponse, field: &str, codes: &[&str]) {
+fn assert_rejected(response: &helpers::TestResponse, field: &str, codes: &[&str]) {
     assert_eq!(response.status, StatusCode::UNPROCESSABLE_ENTITY);
     let body = response.json();
     assert_eq!(body["code"], "validation_failed");
@@ -52,13 +52,13 @@ fn assert_rejected(response: &common::TestResponse, field: &str, codes: &[&str])
 
 #[sqlx::test]
 async fn user_auth_s1_registers_with_a_normalized_email_and_sends_verification(db: PgPool) {
-    let app = common::test_app(db);
+    let app = helpers::build_test_app(db);
 
     let response = register(&app, "An@Example.com ", VALID_PASSWORD, "An").await;
 
     assert_eq!(response.status, StatusCode::ACCEPTED);
     assert!(response.body.is_empty());
-    assert_eq!(user_count(&app).await, 1);
+    assert_eq!(count_users(&app).await, 1);
     let verified: Option<chrono::DateTime<chrono::Utc>> =
         sqlx::query_scalar("SELECT email_verified_at FROM users")
             .fetch_one(&app.db)
@@ -76,21 +76,21 @@ async fn user_auth_s1_registers_with_a_normalized_email_and_sends_verification(d
 
 #[sqlx::test]
 async fn user_auth_s3_registering_a_verified_email_sends_an_account_notice(db: PgPool) {
-    let app = common::test_app(db);
+    let app = helpers::build_test_app(db);
     let first = register(&app, "an@example.com", VALID_PASSWORD, "An").await;
     app.wait_for_emails(1).await;
     sqlx::query("UPDATE users SET email_verified_at = now()")
         .execute(&app.db)
         .await
         .unwrap();
-    let hash_before = password_hash(&app).await;
+    let hash_before = get_password_hash(&app).await;
 
     let second = register(&app, "an@example.com", "Other@2026", "Someone").await;
 
     assert_eq!(second.status, first.status);
     assert_eq!(second.body, first.body);
-    assert_eq!(user_count(&app).await, 1);
-    assert_eq!(password_hash(&app).await, hash_before);
+    assert_eq!(count_users(&app).await, 1);
+    assert_eq!(get_password_hash(&app).await, hash_before);
     let emails = app.wait_for_emails(2).await;
     assert_eq!(emails[1].to, "an@example.com");
     assert!(emails[1].body.contains(&format!("{APP_URL}/en/login")));
@@ -104,18 +104,19 @@ async fn user_auth_s3_registering_a_verified_email_sends_an_account_notice(db: P
 
 #[sqlx::test]
 async fn user_auth_s4_registering_an_unverified_email_resends_verification(db: PgPool) {
-    let app = common::test_app(db);
+    let app = helpers::build_test_app(db);
     let first = register(&app, "an@example.com", VALID_PASSWORD, "An").await;
     app.wait_for_emails(1).await;
-    let hash_before = password_hash(&app).await;
-    app.clock.set(common::start_time() + TimeDelta::seconds(61));
+    let hash_before = get_password_hash(&app).await;
+    app.clock
+        .set(helpers::get_start_time() + TimeDelta::seconds(61));
 
     let second = register(&app, "an@example.com", "Other@2026", "An").await;
 
     assert_eq!(second.status, first.status);
     assert_eq!(second.body, first.body);
-    assert_eq!(user_count(&app).await, 1);
-    assert_eq!(password_hash(&app).await, hash_before);
+    assert_eq!(count_users(&app).await, 1);
+    assert_eq!(get_password_hash(&app).await, hash_before);
     let emails = app.wait_for_emails(2).await;
     assert_eq!(emails[1].to, "an@example.com");
     assert!(
@@ -127,7 +128,7 @@ async fn user_auth_s4_registering_an_unverified_email_resends_verification(db: P
 
 #[sqlx::test]
 async fn user_auth_r2_concurrent_registrations_of_one_email_are_all_accepted(db: PgPool) {
-    let app = Arc::new(common::test_app(db));
+    let app = Arc::new(helpers::build_test_app(db));
     let mut requests = JoinSet::new();
     for _ in 0..5 {
         let app = app.clone();
@@ -137,25 +138,25 @@ async fn user_auth_r2_concurrent_registrations_of_one_email_are_all_accepted(db:
     while let Some(response) = requests.join_next().await {
         assert_eq!(response.unwrap().status, StatusCode::ACCEPTED);
     }
-    assert_eq!(user_count(&app).await, 1);
+    assert_eq!(count_users(&app).await, 1);
     let emails = app.wait_for_emails(5).await;
     assert!(emails.iter().all(|email| email.to == "an@example.com"));
 }
 
 #[sqlx::test]
 async fn user_auth_s5_rejects_a_password_that_is_too_short(db: PgPool) {
-    let app = common::test_app(db);
+    let app = helpers::build_test_app(db);
 
     let response = register(&app, "an@example.com", "Dl@t123", "An").await;
 
     assert_rejected(&response, "password", &["password_length"]);
-    assert_eq!(user_count(&app).await, 0);
+    assert_eq!(count_users(&app).await, 0);
     assert!(app.mailer.sent().is_empty());
 }
 
 #[sqlx::test]
 async fn user_auth_s6_rejects_a_password_that_is_too_long(db: PgPool) {
-    let app = common::test_app(db);
+    let app = helpers::build_test_app(db);
     let password = format!("Aa1!{}", "a".repeat(125));
 
     let response = register(&app, "an@example.com", &password, "An").await;
@@ -165,7 +166,7 @@ async fn user_auth_s6_rejects_a_password_that_is_too_long(db: PgPool) {
 
 #[sqlx::test]
 async fn user_auth_s7_reports_every_missing_character_class(db: PgPool) {
-    let app = common::test_app(db);
+    let app = helpers::build_test_app(db);
 
     let response = register(&app, "an@example.com", "dalatmuadong", "An").await;
 
@@ -182,7 +183,7 @@ async fn user_auth_s7_reports_every_missing_character_class(db: PgPool) {
 
 #[sqlx::test]
 async fn user_auth_s8_rejects_a_password_without_lowercase(db: PgPool) {
-    let app = common::test_app(db);
+    let app = helpers::build_test_app(db);
 
     let response = register(&app, "an@example.com", "DALAT@2026", "An").await;
 
@@ -191,7 +192,7 @@ async fn user_auth_s8_rejects_a_password_without_lowercase(db: PgPool) {
 
 #[sqlx::test]
 async fn user_auth_s9_does_not_count_spaces_as_special_characters(db: PgPool) {
-    let app = common::test_app(db);
+    let app = helpers::build_test_app(db);
 
     let response = register(&app, "an@example.com", "Da lat 2026", "An").await;
 
@@ -200,17 +201,17 @@ async fn user_auth_s9_does_not_count_spaces_as_special_characters(db: PgPool) {
 
 #[sqlx::test]
 async fn user_auth_s10_accepts_a_vietnamese_password(db: PgPool) {
-    let app = common::test_app(db);
+    let app = helpers::build_test_app(db);
 
     let response = register(&app, "an@example.com", "Đà Lạt mùa đông 2026!", "An").await;
 
     assert_eq!(response.status, StatusCode::ACCEPTED);
-    assert_eq!(user_count(&app).await, 1);
+    assert_eq!(count_users(&app).await, 1);
 }
 
 #[sqlx::test]
 async fn user_auth_s11_rejects_a_display_name_of_only_spaces(db: PgPool) {
-    let app = common::test_app(db);
+    let app = helpers::build_test_app(db);
 
     let response = register(&app, "an@example.com", VALID_PASSWORD, "   ").await;
 
@@ -219,7 +220,7 @@ async fn user_auth_s11_rejects_a_display_name_of_only_spaces(db: PgPool) {
 
 #[sqlx::test]
 async fn user_auth_s12_rejects_a_malformed_email(db: PgPool) {
-    let app = common::test_app(db);
+    let app = helpers::build_test_app(db);
 
     let response = register(&app, "an@", VALID_PASSWORD, "An").await;
 
@@ -228,13 +229,13 @@ async fn user_auth_s12_rejects_a_malformed_email(db: PgPool) {
 
 #[sqlx::test]
 async fn user_auth_s45_sends_the_verification_email_in_vietnamese(db: PgPool) {
-    let app = common::test_app(db);
+    let app = helpers::build_test_app(db);
 
     let response = app
         .post_json(
             "/auth/register",
             "vi",
-            registration("an@example.com", VALID_PASSWORD, "An"),
+            build_registration("an@example.com", VALID_PASSWORD, "An"),
         )
         .await;
 
@@ -250,7 +251,7 @@ async fn user_auth_s45_sends_the_verification_email_in_vietnamese(db: PgPool) {
 
 #[sqlx::test]
 async fn user_auth_s46_stores_no_plaintext_email_or_display_name(db: PgPool) {
-    let app = common::test_app(db);
+    let app = helpers::build_test_app(db);
     register(&app, "an@example.com", VALID_PASSWORD, "Nguyễn Văn An").await;
     let emails = app.wait_for_emails(1).await;
 
@@ -283,5 +284,5 @@ async fn user_auth_s46_stores_no_plaintext_email_or_display_name(db: PgPool) {
     let again = register(&app, "AN@example.com", VALID_PASSWORD, "An").await;
 
     assert_eq!(again.status, StatusCode::ACCEPTED);
-    assert_eq!(user_count(&app).await, 1);
+    assert_eq!(count_users(&app).await, 1);
 }
