@@ -71,7 +71,6 @@ impl Locale {
 
 const DISPLAY_NAME_LENGTH: RangeInclusive<usize> = 1..=50;
 const PASSWORD_LENGTH: RangeInclusive<usize> = 8..=128;
-const EMAIL_MAX_LENGTH: usize = 254;
 
 #[derive(Debug, PartialEq)]
 pub struct EmailAddress(String);
@@ -79,29 +78,15 @@ pub struct EmailAddress(String);
 impl EmailAddress {
     pub fn parse(raw: &str) -> Result<EmailAddress, Vec<FieldErrorCode>> {
         let email = raw.trim().to_lowercase();
-        if is_well_formed_email(&email) {
-            Ok(EmailAddress(email))
-        } else {
-            Err(vec![FieldErrorCode::EmailInvalid])
+        match email.parse::<lettre::Address>() {
+            Ok(address) if address.domain().contains('.') => Ok(EmailAddress(email)),
+            _ => Err(vec![FieldErrorCode::EmailInvalid]),
         }
     }
 
     pub fn as_str(&self) -> &str {
         &self.0
     }
-}
-
-fn is_well_formed_email(email: &str) -> bool {
-    let Some((local, domain)) = email.split_once('@') else {
-        return false;
-    };
-    !local.is_empty()
-        && !domain.contains('@')
-        && domain.contains('.')
-        && !domain.starts_with('.')
-        && !domain.ends_with('.')
-        && !email.contains(char::is_whitespace)
-        && email.len() <= EMAIL_MAX_LENGTH
 }
 
 pub struct Password(String);

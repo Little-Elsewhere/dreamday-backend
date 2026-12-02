@@ -18,11 +18,6 @@ use crate::shared::state::AppState;
 
 const EMAIL_TOKEN_LIFETIME: TimeDelta = TimeDelta::minutes(15);
 
-enum RegistrationNotice {
-    VerifyEmail { token: String },
-    AccountExists,
-}
-
 #[derive(Template)]
 #[template(path = "email/verify_email.txt")]
 struct VerifyEmailTemplate<'a> {
@@ -63,31 +58,25 @@ pub async fn register(
     };
 
     let mut tx = state.db.begin().await?;
-    let notice = match db::insert_user_unless_email_exists(&mut tx, &new_user).await? {
-        Some(user_id) => RegistrationNotice::VerifyEmail {
-            token: issue_verification_token(&mut tx, user_id, now).await?,
-        },
+    let email = match db::insert_user_unless_email_exists(&mut tx, &new_user).await? {
+        Some(user_id) => {
+            let token = issue_verification_token(&mut tx, user_id, now).await?;
+            render_verification_email(state, registration.email.as_str(), &token, locale)?
+        }
         None => {
-            let existing = db::get_user_by_email_hmac(&mut tx, &new_user.email_hmac).await?;
+            let existing = db::lock_user_by_email_hmac(&mut tx, &new_user.email_hmac).await?;
             if existing.email_verified_at.is_some() {
-                RegistrationNotice::AccountExists
+                render_account_exists_email(state, registration.email.as_str(), locale)?
             } else {
-                RegistrationNotice::VerifyEmail {
-                    token: issue_verification_token(&mut tx, existing.id, now).await?,
-                }
+                let token = issue_verification_token(&mut tx, existing.id, now).await?;
+                render_verification_email(state, registration.email.as_str(), &token, locale)?
             }
         }
     };
     tx.commit().await?;
 
-    match notice {
-        RegistrationNotice::VerifyEmail { token } => {
-            send_verification(state, registration.email.as_str(), &token, locale)
-        }
-        RegistrationNotice::AccountExists => {
-            send_account_exists(state, registration.email.as_str(), locale)
-        }
-    }
+    send_in_background(state, email);
+    Ok(())
 }
 
 async fn issue_verification_token(
@@ -95,6 +84,7 @@ async fn issue_verification_token(
     user_id: Uuid,
     now: DateTime<Utc>,
 ) -> Result<String, sqlx::Error> {
+    db::revoke_email_tokens(conn, user_id, TokenPurpose::VerifyEmail, now).await?;
     let (token, token_hash) = new_token();
     let email_token = NewEmailToken {
         user_id,
@@ -125,12 +115,12 @@ fn new_token() -> (String, Vec<u8>) {
     (token, hash)
 }
 
-fn send_verification(
+fn render_verification_email(
     state: &AppState,
-    email: &str,
+    to: &str,
     token: &str,
     locale: Locale,
-) -> Result<(), AppError> {
+) -> Result<Email, AppError> {
     let link = format!(
         "{}/{}/verify-email?token={token}",
         state.config.app_url,
@@ -145,11 +135,18 @@ fn send_verification(
         Locale::Vi => "Xác thực email Dreamday",
         Locale::En => "Verify your Dreamday email",
     };
-    send_in_background(state, email, subject, body);
-    Ok(())
+    Ok(Email {
+        to: to.to_string(),
+        subject: subject.to_string(),
+        body,
+    })
 }
 
-fn send_account_exists(state: &AppState, email: &str, locale: Locale) -> Result<(), AppError> {
+fn render_account_exists_email(
+    state: &AppState,
+    to: &str,
+    locale: Locale,
+) -> Result<Email, AppError> {
     let base = format!("{}/{}", state.config.app_url, locale.code());
     let body = AccountExistsTemplate {
         vi: locale == Locale::Vi,
@@ -161,17 +158,15 @@ fn send_account_exists(state: &AppState, email: &str, locale: Locale) -> Result<
         Locale::Vi => "Bạn đã có tài khoản Dreamday",
         Locale::En => "You already have a Dreamday account",
     };
-    send_in_background(state, email, subject, body);
-    Ok(())
-}
-
-fn send_in_background(state: &AppState, to: &str, subject: &str, body: String) {
-    let mailer = state.mailer.clone();
-    let email = Email {
+    Ok(Email {
         to: to.to_string(),
         subject: subject.to_string(),
         body,
-    };
+    })
+}
+
+fn send_in_background(state: &AppState, email: Email) {
+    let mailer = state.mailer.clone();
     tokio::task::spawn_blocking(move || {
         if let Err(error) = mailer.send(&email) {
             tracing::error!(%error, "email was not sent");

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, email_verified_at FROM users WHERE email_hmac = $1",
+  "query": "SELECT id, email_verified_at FROM users WHERE email_hmac = $1 FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -36,5 +36,5 @@
       true
     ]
   },
-  "hash": "ec71d416986b6d23ce7809ee8c4e0824f9df9a8b9553d7fe50041d23c89441b2"
+  "hash": "7aa79cbc9b75fd83029fb812906432b8ceb4a6a1effe353e4ea4e4d724c01993"
 }
