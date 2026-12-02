@@ -228,6 +228,60 @@ async fn user_auth_s12_rejects_a_malformed_email(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn user_auth_s48_rejects_a_body_it_cannot_read(db: PgPool) {
+    let app = helpers::build_test_app(db);
+    let json = Some("application/json");
+    let unreadable_bodies = [
+        (json, r#"{"email": "an@example.com""#),
+        (
+            json,
+            r#"{"email": "an@example.com", "password": "Dalat@2026"}"#,
+        ),
+        (
+            json,
+            r#"{"email": "an@example.com", "password": "Dalat@2026", "display_name": 42}"#,
+        ),
+        (
+            None,
+            r#"{"email": "an@example.com", "password": "Dalat@2026", "display_name": "An"}"#,
+        ),
+        (
+            Some("text/plain"),
+            r#"{"email": "an@example.com", "password": "Dalat@2026", "display_name": "An"}"#,
+        ),
+    ];
+
+    for (content_type, body) in unreadable_bodies {
+        let response = app.post_raw("/auth/register", content_type, body).await;
+
+        assert_eq!(response.status, StatusCode::BAD_REQUEST, "{body}");
+        assert_eq!(response.json(), json!({ "code": "invalid_body" }), "{body}");
+    }
+    assert_eq!(count_users(&app).await, 0);
+    assert!(app.mailer.sent().is_empty());
+}
+
+#[sqlx::test]
+async fn user_auth_s49_rejects_a_body_larger_than_2_mb(db: PgPool) {
+    let app = helpers::build_test_app(db);
+    let display_name = "A".repeat(2 * 1024 * 1024);
+    let body = json!({ "email": "an@example.com", "password": VALID_PASSWORD, "display_name": display_name });
+
+    let response = app
+        .post_raw(
+            "/auth/register",
+            Some("application/json"),
+            &body.to_string(),
+        )
+        .await;
+
+    assert_eq!(response.status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(response.json(), json!({ "code": "payload_too_large" }));
+    assert_eq!(count_users(&app).await, 0);
+    assert!(app.mailer.sent().is_empty());
+}
+
+#[sqlx::test]
 async fn user_auth_s45_sends_the_verification_email_in_vietnamese(db: PgPool) {
     let app = helpers::build_test_app(db);
 
