@@ -3,6 +3,14 @@ name = "dreamday-backend"
 version = "0.1.0"
 edition = "2024"
 
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+
 [dependencies]
 aes-gcm = "0.11.1"
 argon2 = "0.6.0"
