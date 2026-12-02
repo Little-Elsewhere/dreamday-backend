@@ -8,6 +8,7 @@ use dreamday_backend::shared::config::Config;
 use dreamday_backend::shared::db;
 use dreamday_backend::shared::mailer::SmtpMailer;
 use dreamday_backend::shared::state::AppState;
+use secrecy::ExposeSecret;
 use tokio::net::TcpListener;
 
 #[tokio::main]
@@ -22,8 +23,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
         }
     };
 
-    let mailer = SmtpMailer::new(&config.smtp_url, &config.smtp_from)?;
-    let pool = db::connect(&config.database_url).await?;
+    let mailer = SmtpMailer::new(config.smtp_url.expose_secret(), &config.smtp_from)?;
+    let pool = db::connect(config.database_url.expose_secret()).await?;
     db::migrate(&pool).await?;
     tracing::info!("database migrations are up to date");
 
