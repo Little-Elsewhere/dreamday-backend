@@ -87,6 +87,20 @@ impl TestApp {
         self.send(request).await
     }
 
+    pub async fn post_raw(
+        &self,
+        path: &str,
+        content_type: Option<&str>,
+        body: &str,
+    ) -> TestResponse {
+        let mut builder = Request::builder().method("POST").uri(path);
+        if let Some(content_type) = content_type {
+            builder = builder.header("content-type", content_type);
+        }
+        let request = builder.body(Body::from(body.to_string())).unwrap();
+        self.send(request).await
+    }
+
     async fn send(&self, request: Request<Body>) -> TestResponse {
         let response = self.router.clone().oneshot(request).await.unwrap();
         let status = response.status();
