@@ -35,6 +35,12 @@ pub enum AppError {
     Internal(Box<dyn Error + Send + Sync>),
 }
 
+impl From<FieldErrors> for AppError {
+    fn from(errors: FieldErrors) -> AppError {
+        AppError::Validation(errors)
+    }
+}
+
 impl From<JsonRejection> for AppError {
     fn from(rejection: JsonRejection) -> AppError {
         tracing::debug!(%rejection, "request body could not be read");
