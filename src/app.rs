@@ -13,10 +13,10 @@ use secrecy::ExposeSecret;
 use tokio::net::TcpListener;
 use tokio_util::task::TaskTracker;
 
-use crate::shared::clock::SystemClock;
-use crate::shared::config::Config;
-use crate::shared::db;
-use crate::shared::mailer::SmtpMailer;
+use crate::config::Config;
+use crate::infra::clock::SystemClock;
+use crate::infra::db;
+use crate::infra::mailer::SmtpMailer;
 
 pub use router::build_router;
 pub use state::AppState;

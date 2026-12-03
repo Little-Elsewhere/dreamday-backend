@@ -1,7 +1,7 @@
 use std::error::Error;
 
 use dreamday_backend::app;
-use dreamday_backend::shared::config::Config;
+use dreamday_backend::config::Config;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
