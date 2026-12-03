@@ -1,11 +1,10 @@
 use crate::app::AppState;
 use crate::auth::db;
-use crate::auth::emails::{
-    render_account_exists_email, render_verification_email, send_in_background,
-};
+use crate::auth::emails::{render_account_exists_email, render_verification_email};
 use crate::auth::model::{NewUser, Registration};
 use crate::auth::password::hash_password;
 use crate::auth::token::issue_verification_token;
+use crate::infra::mailer;
 use crate::shared::crypto;
 use crate::shared::error::AppError;
 use crate::shared::locale::Locale;
@@ -49,6 +48,6 @@ pub async fn register(
     };
     tx.commit().await?;
 
-    send_in_background(state, message);
+    mailer::send_in_background(&state.background_tasks, state.mailer.clone(), message);
     Ok(())
 }
