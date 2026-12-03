@@ -1,2 +1,2 @@
-pub mod password_hash;
-pub mod token;
+pub(crate) mod password_hash;
+pub(crate) mod token;

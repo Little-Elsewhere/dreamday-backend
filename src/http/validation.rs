@@ -4,10 +4,10 @@ use serde::Serialize;
 
 #[derive(Debug, Default, Serialize)]
 #[serde(transparent)]
-pub struct FieldErrors(BTreeMap<&'static str, Vec<&'static str>>);
+pub(crate) struct FieldErrors(BTreeMap<&'static str, Vec<&'static str>>);
 
 impl FieldErrors {
-    pub fn add(
+    pub(crate) fn add(
         &mut self,
         field: &'static str,
         codes: impl IntoIterator<Item = impl Into<&'static str>>,

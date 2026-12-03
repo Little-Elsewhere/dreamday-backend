@@ -1,10 +1,10 @@
 use crate::features::auth::error::AuthFieldError;
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct EmailAddress(String);
+pub(crate) struct EmailAddress(String);
 
 impl EmailAddress {
-    pub fn parse(value: &str) -> Result<EmailAddress, Vec<AuthFieldError>> {
+    pub(crate) fn parse(value: &str) -> Result<EmailAddress, Vec<AuthFieldError>> {
         let email = value.trim().to_lowercase();
         match email.parse::<lettre::Address>() {
             Ok(address) if address.domain().contains('.') => Ok(EmailAddress(email)),
@@ -12,7 +12,7 @@ impl EmailAddress {
         }
     }
 
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
 }

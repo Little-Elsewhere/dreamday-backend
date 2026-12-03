@@ -9,7 +9,7 @@ use crate::http::error::AppError;
 use crate::http::extract::AppJson;
 use crate::shared::locale::Locale;
 
-pub async fn register(
+pub(crate) async fn register(
     State(state): State<AppState>,
     locale: Locale,
     AppJson(request): AppJson<RegisterRequest>,

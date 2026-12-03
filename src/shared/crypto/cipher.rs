@@ -7,7 +7,7 @@ const KEY_VERSION: u8 = 1;
 const NONCE_LENGTH: usize = 12;
 const HEADER_LENGTH: usize = 1 + NONCE_LENGTH;
 
-pub fn encrypt(key: &SecretKey, plaintext: &str) -> Vec<u8> {
+pub(crate) fn encrypt(key: &SecretKey, plaintext: &str) -> Vec<u8> {
     let nonce = Nonce::generate();
     let ciphertext = cipher(key)
         .encrypt(&nonce, plaintext.as_bytes())
@@ -20,7 +20,8 @@ pub fn encrypt(key: &SecretKey, plaintext: &str) -> Vec<u8> {
     stored
 }
 
-pub fn decrypt(key: &SecretKey, stored: &[u8]) -> Result<String, CryptoError> {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn decrypt(key: &SecretKey, stored: &[u8]) -> Result<String, CryptoError> {
     if stored.len() < HEADER_LENGTH || stored[0] != KEY_VERSION {
         return Err(CryptoError::Decrypt);
     }

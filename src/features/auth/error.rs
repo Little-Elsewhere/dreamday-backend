@@ -2,7 +2,7 @@ use crate::http::error::AppError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr)]
 #[strum(serialize_all = "snake_case")]
-pub enum AuthFieldError {
+pub(crate) enum AuthFieldError {
     EmailInvalid,
     DisplayNameLength,
     PasswordLength,
@@ -13,7 +13,7 @@ pub enum AuthFieldError {
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum AuthError {
+pub(crate) enum AuthError {
     #[error(transparent)]
     Database(#[from] sqlx::Error),
     #[error(transparent)]

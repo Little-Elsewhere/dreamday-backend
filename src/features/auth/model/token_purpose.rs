@@ -1,10 +1,10 @@
 #[derive(Clone, Copy)]
-pub enum TokenPurpose {
+pub(crate) enum TokenPurpose {
     VerifyEmail,
 }
 
 impl TokenPurpose {
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             TokenPurpose::VerifyEmail => "verify_email",
         }

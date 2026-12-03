@@ -5,7 +5,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::features::auth::constants::PASSWORD_LENGTH;
 use crate::features::auth::error::AuthFieldError;
 
-pub struct Password(String);
+pub(crate) struct Password(String);
 
 impl fmt::Debug for Password {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -14,7 +14,7 @@ impl fmt::Debug for Password {
 }
 
 impl Password {
-    pub fn parse(value: &str) -> Result<Password, Vec<AuthFieldError>> {
+    pub(crate) fn parse(value: &str) -> Result<Password, Vec<AuthFieldError>> {
         let password: String = value.nfc().collect();
         let mut errors = Vec::new();
         if !PASSWORD_LENGTH.contains(&password.chars().count()) {
@@ -43,7 +43,7 @@ impl Password {
         }
     }
 
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
 }

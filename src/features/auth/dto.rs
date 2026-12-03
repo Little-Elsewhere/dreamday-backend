@@ -1,3 +1,3 @@
 mod register;
 
-pub use register::RegisterRequest;
+pub(crate) use register::RegisterRequest;

@@ -1,3 +1,3 @@
 pub mod clock;
-pub mod db;
+pub(crate) mod db;
 pub mod mailer;

@@ -9,7 +9,7 @@ use serde::Serialize;
 use crate::http::validation::FieldErrors;
 
 #[derive(Debug, thiserror::Error)]
-pub enum AppError {
+pub(crate) enum AppError {
     #[error("not found")]
     NotFound,
     #[error("request body could not be read")]

@@ -20,31 +20,31 @@ use tower::ServiceExt;
 const ENCRYPTION_KEY: &str = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
 const HMAC_KEY: &str = "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=";
 
-pub const APP_URL: &str = "http://dreamday.test";
+pub(crate) const APP_URL: &str = "http://dreamday.test";
 
-pub struct TestApp {
-    pub router: Router,
-    pub clock: Arc<FakeClock>,
-    pub mailer: Arc<FakeMailer>,
-    pub db: PgPool,
+pub(crate) struct TestApp {
+    pub(crate) router: Router,
+    pub(crate) clock: Arc<FakeClock>,
+    pub(crate) mailer: Arc<FakeMailer>,
+    pub(crate) db: PgPool,
 }
 
-pub struct TestResponse {
-    pub status: StatusCode,
-    pub body: Vec<u8>,
+pub(crate) struct TestResponse {
+    pub(crate) status: StatusCode,
+    pub(crate) body: Vec<u8>,
 }
 
 impl TestResponse {
-    pub fn json(&self) -> Value {
+    pub(crate) fn json(&self) -> Value {
         serde_json::from_slice(&self.body).unwrap()
     }
 }
 
-pub fn get_start_time() -> DateTime<Utc> {
+pub(crate) fn get_start_time() -> DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 1, 15, 9, 0, 0).unwrap()
 }
 
-pub fn build_test_app(db: PgPool) -> TestApp {
+pub(crate) fn build_test_app(db: PgPool) -> TestApp {
     let clock = Arc::new(FakeClock::new(get_start_time()));
     let mailer = Arc::new(FakeMailer::default());
     let state = AppState {
@@ -72,12 +72,12 @@ pub fn build_test_app(db: PgPool) -> TestApp {
 }
 
 impl TestApp {
-    pub async fn get(&self, path: &str) -> TestResponse {
+    pub(crate) async fn get(&self, path: &str) -> TestResponse {
         let request = Request::builder().uri(path).body(Body::empty()).unwrap();
         self.send(request).await
     }
 
-    pub async fn post_json(&self, path: &str, locale: &str, body: Value) -> TestResponse {
+    pub(crate) async fn post_json(&self, path: &str, locale: &str, body: Value) -> TestResponse {
         let request = Request::builder()
             .method("POST")
             .uri(path)
@@ -88,7 +88,7 @@ impl TestApp {
         self.send(request).await
     }
 
-    pub async fn post_raw(
+    pub(crate) async fn post_raw(
         &self,
         path: &str,
         content_type: Option<&str>,
@@ -112,7 +112,7 @@ impl TestApp {
         }
     }
 
-    pub async fn wait_for_emails(&self, count: usize) -> Vec<Email> {
+    pub(crate) async fn wait_for_emails(&self, count: usize) -> Vec<Email> {
         for _ in 0..100 {
             let sent = self.mailer.sent();
             if sent.len() >= count {
