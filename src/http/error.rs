@@ -41,30 +41,6 @@ impl From<JsonRejection> for AppError {
     }
 }
 
-impl From<sqlx::Error> for AppError {
-    fn from(error: sqlx::Error) -> AppError {
-        AppError::Internal(Box::new(error))
-    }
-}
-
-impl From<askama::Error> for AppError {
-    fn from(error: askama::Error) -> AppError {
-        AppError::Internal(Box::new(error))
-    }
-}
-
-impl From<argon2::password_hash::Error> for AppError {
-    fn from(error: argon2::password_hash::Error) -> AppError {
-        AppError::Internal(Box::new(error))
-    }
-}
-
-impl From<tokio::task::JoinError> for AppError {
-    fn from(error: tokio::task::JoinError) -> AppError {
-        AppError::Internal(Box::new(error))
-    }
-}
-
 #[derive(Serialize)]
 struct ErrorBody {
     code: &'static str,

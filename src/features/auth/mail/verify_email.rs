@@ -1,7 +1,7 @@
 use askama::Template;
 
+use crate::features::auth::error::AuthError;
 use crate::features::auth::model::EmailAddress;
-use crate::http::error::AppError;
 use crate::infra::mailer::Email;
 use crate::shared::locale::Locale;
 
@@ -17,7 +17,7 @@ pub fn render_verification_email(
     to: &EmailAddress,
     token: &str,
     locale: Locale,
-) -> Result<Email, AppError> {
+) -> Result<Email, AuthError> {
     let link = format!("{app_url}/{}/verify-email?token={token}", locale.code());
     let body = VerifyEmailTemplate {
         vi: locale == Locale::Vi,

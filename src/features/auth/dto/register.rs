@@ -25,15 +25,15 @@ impl TryFrom<RegisterRequest> for Registration {
                 display_name,
             }),
             (email, password, display_name) => {
-                let mut errors = FieldErrors::new();
+                let mut errors = FieldErrors::default();
                 if let Err(codes) = email {
-                    errors.insert("email", codes);
+                    errors.add("email", codes);
                 }
                 if let Err(codes) = password {
-                    errors.insert("password", codes);
+                    errors.add("password", codes);
                 }
                 if let Err(codes) = display_name {
-                    errors.insert("display_name", codes);
+                    errors.add("display_name", codes);
                 }
                 Err(errors)
             }
@@ -44,10 +44,6 @@ impl TryFrom<RegisterRequest> for Registration {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::http::validation::FieldErrorCode::{
-        DisplayNameLength, EmailInvalid, PasswordLength, PasswordMissingDigit,
-        PasswordMissingSpecial, PasswordMissingUppercase,
-    };
 
     #[test]
     fn registration_reports_errors_of_every_field_at_once() {
@@ -59,16 +55,18 @@ mod tests {
 
         let errors = Registration::try_from(request).unwrap_err();
 
-        assert_eq!(errors["email"], vec![EmailInvalid]);
-        assert_eq!(errors["display_name"], vec![DisplayNameLength]);
         assert_eq!(
-            errors["password"],
-            vec![
-                PasswordLength,
-                PasswordMissingUppercase,
-                PasswordMissingDigit,
-                PasswordMissingSpecial
-            ]
+            serde_json::to_value(errors).unwrap(),
+            serde_json::json!({
+                "email": ["email_invalid"],
+                "display_name": ["display_name_length"],
+                "password": [
+                    "password_length",
+                    "password_missing_uppercase",
+                    "password_missing_digit",
+                    "password_missing_special",
+                ],
+            })
         );
     }
 

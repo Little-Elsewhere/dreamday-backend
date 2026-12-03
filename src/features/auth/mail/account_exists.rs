@@ -1,7 +1,7 @@
 use askama::Template;
 
+use crate::features::auth::error::AuthError;
 use crate::features::auth::model::EmailAddress;
-use crate::http::error::AppError;
 use crate::infra::mailer::Email;
 use crate::shared::locale::Locale;
 
@@ -17,7 +17,7 @@ pub fn render_account_exists_email(
     app_url: &str,
     to: &EmailAddress,
     locale: Locale,
-) -> Result<Email, AppError> {
+) -> Result<Email, AuthError> {
     let base = format!("{app_url}/{}", locale.code());
     let body = AccountExistsTemplate {
         vi: locale == Locale::Vi,

@@ -1,6 +1,7 @@
 use crate::http::error::AppError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 pub enum AuthFieldError {
     EmailInvalid,
     DisplayNameLength,
@@ -24,8 +25,13 @@ pub enum AuthError {
 }
 
 impl From<AuthError> for AppError {
-    fn from(_error: AuthError) -> AppError {
-        AppError::NotFound
+    fn from(error: AuthError) -> AppError {
+        match error {
+            AuthError::Database(_)
+            | AuthError::PasswordHash(_)
+            | AuthError::Template(_)
+            | AuthError::Join(_) => AppError::Internal(Box::new(error)),
+        }
     }
 }
 
