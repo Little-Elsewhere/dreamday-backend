@@ -2,9 +2,9 @@ use askama::Template;
 
 use crate::app::AppState;
 use crate::auth::model::EmailAddress;
+use crate::infra::mailer::Email;
 use crate::shared::error::AppError;
 use crate::shared::locale::Locale;
-use crate::shared::mailer::Email;
 
 #[derive(Template)]
 #[template(path = "email/verify_email.txt")]

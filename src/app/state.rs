@@ -3,9 +3,9 @@ use std::sync::Arc;
 use sqlx::PgPool;
 use tokio_util::task::TaskTracker;
 
-use crate::shared::clock::Clock;
-use crate::shared::config::Config;
-use crate::shared::mailer::Mailer;
+use crate::config::Config;
+use crate::infra::clock::Clock;
+use crate::infra::mailer::Mailer;
 
 #[derive(Clone)]
 pub struct AppState {
