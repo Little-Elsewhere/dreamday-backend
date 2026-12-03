@@ -2,7 +2,7 @@ use axum::Router;
 
 use crate::app::AppState;
 use crate::app::middleware;
-use crate::shared::error::AppError;
+use crate::http::error::AppError;
 use crate::{auth, health};
 
 pub fn build_router(state: AppState) -> Router {

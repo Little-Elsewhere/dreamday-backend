@@ -5,7 +5,7 @@ use tower::{BoxError, ServiceBuilder};
 use tower_http::trace::TraceLayer;
 
 use crate::app::constants::REQUEST_TIMEOUT;
-use crate::shared::error::AppError;
+use crate::http::error::AppError;
 
 pub(super) fn apply<S>(router: Router<S>) -> Router<S>
 where

@@ -6,7 +6,7 @@ use unicode_normalization::UnicodeNormalization;
 use uuid::Uuid;
 
 use crate::auth::dto::RegisterRequest;
-use crate::shared::error::{FieldErrorCode, FieldErrors};
+use crate::http::error::{FieldErrorCode, FieldErrors};
 
 const DISPLAY_NAME_LENGTH: RangeInclusive<usize> = 1..=50;
 const PASSWORD_LENGTH: RangeInclusive<usize> = 8..=128;
@@ -164,7 +164,7 @@ impl TokenPurpose {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::error::FieldErrorCode::{
+    use crate::http::error::FieldErrorCode::{
         DisplayNameLength, EmailInvalid, PasswordLength, PasswordMissingDigit,
         PasswordMissingLowercase, PasswordMissingSpecial, PasswordMissingUppercase,
     };

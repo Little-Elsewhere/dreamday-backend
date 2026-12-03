@@ -1,8 +1,8 @@
 use askama::Template;
 
 use crate::auth::model::EmailAddress;
+use crate::http::error::AppError;
 use crate::infra::mailer::Email;
-use crate::shared::error::AppError;
 use crate::shared::locale::Locale;
 
 #[derive(Template)]

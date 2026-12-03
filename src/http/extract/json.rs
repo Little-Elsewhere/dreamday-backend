@@ -1,6 +1,6 @@
 use axum::extract::FromRequest;
 
-use crate::shared::error::AppError;
+use crate::http::error::AppError;
 
 #[derive(FromRequest)]
 #[from_request(via(axum::Json), rejection(AppError))]

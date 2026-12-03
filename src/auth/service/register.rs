@@ -4,9 +4,9 @@ use crate::auth::emails::{render_account_exists_email, render_verification_email
 use crate::auth::model::{NewUser, Registration};
 use crate::auth::password::hash_password;
 use crate::auth::token::issue_verification_token;
+use crate::http::error::AppError;
 use crate::infra::mailer;
 use crate::shared::crypto;
-use crate::shared::error::AppError;
 use crate::shared::locale::Locale;
 
 pub async fn register(
