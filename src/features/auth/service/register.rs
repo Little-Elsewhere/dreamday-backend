@@ -1,11 +1,11 @@
 use crate::app::AppState;
 use crate::features::auth::db::users::{self, NewUser};
+use crate::features::auth::error::AuthError;
 use crate::features::auth::mail::account_exists::render_account_exists_email;
 use crate::features::auth::mail::verify_email::render_verification_email;
 use crate::features::auth::model::Registration;
 use crate::features::auth::security::password_hash::hash_password;
 use crate::features::auth::service::email_token::issue_verification_token;
-use crate::http::error::AppError;
 use crate::infra::mailer;
 use crate::shared::crypto;
 use crate::shared::locale::Locale;
@@ -14,7 +14,7 @@ pub async fn register(
     state: &AppState,
     registration: Registration,
     locale: Locale,
-) -> Result<(), AppError> {
+) -> Result<(), AuthError> {
     let Registration {
         email,
         password,

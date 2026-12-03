@@ -3,7 +3,7 @@ use std::fmt;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::features::auth::constants::PASSWORD_LENGTH;
-use crate::http::validation::FieldErrorCode;
+use crate::features::auth::error::AuthFieldError;
 
 pub struct Password(String);
 
@@ -14,26 +14,26 @@ impl fmt::Debug for Password {
 }
 
 impl Password {
-    pub fn parse(value: &str) -> Result<Password, Vec<FieldErrorCode>> {
+    pub fn parse(value: &str) -> Result<Password, Vec<AuthFieldError>> {
         let password: String = value.nfc().collect();
         let mut errors = Vec::new();
         if !PASSWORD_LENGTH.contains(&password.chars().count()) {
-            errors.push(FieldErrorCode::PasswordLength);
+            errors.push(AuthFieldError::PasswordLength);
         }
         if !password.chars().any(char::is_uppercase) {
-            errors.push(FieldErrorCode::PasswordMissingUppercase);
+            errors.push(AuthFieldError::PasswordMissingUppercase);
         }
         if !password.chars().any(char::is_lowercase) {
-            errors.push(FieldErrorCode::PasswordMissingLowercase);
+            errors.push(AuthFieldError::PasswordMissingLowercase);
         }
         if !password.chars().any(char::is_numeric) {
-            errors.push(FieldErrorCode::PasswordMissingDigit);
+            errors.push(AuthFieldError::PasswordMissingDigit);
         }
         if !password
             .chars()
             .any(|c| !c.is_alphanumeric() && !c.is_whitespace())
         {
-            errors.push(FieldErrorCode::PasswordMissingSpecial);
+            errors.push(AuthFieldError::PasswordMissingSpecial);
         }
 
         if errors.is_empty() {
@@ -51,10 +51,6 @@ impl Password {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::http::validation::FieldErrorCode::{
-        PasswordLength, PasswordMissingDigit, PasswordMissingLowercase, PasswordMissingSpecial,
-        PasswordMissingUppercase,
-    };
 
     #[test]
     fn password_is_nfc_normalized_but_not_trimmed() {
@@ -76,11 +72,11 @@ mod tests {
         assert!(Password::parse(&format!("Dl@t1{}", "a".repeat(123))).is_ok());
         assert_eq!(
             Password::parse("Dl@t123").unwrap_err(),
-            vec![PasswordLength]
+            vec![AuthFieldError::PasswordLength]
         );
         assert_eq!(
             Password::parse(&format!("Dl@t1{}", "a".repeat(124))).unwrap_err(),
-            vec![PasswordLength]
+            vec![AuthFieldError::PasswordLength]
         );
     }
 
@@ -104,14 +100,14 @@ mod tests {
         assert_eq!(
             Password::parse("dalatmuadong").unwrap_err(),
             vec![
-                PasswordMissingUppercase,
-                PasswordMissingDigit,
-                PasswordMissingSpecial
+                AuthFieldError::PasswordMissingUppercase,
+                AuthFieldError::PasswordMissingDigit,
+                AuthFieldError::PasswordMissingSpecial
             ]
         );
         assert_eq!(
             Password::parse("DALAT@2026").unwrap_err(),
-            vec![PasswordMissingLowercase]
+            vec![AuthFieldError::PasswordMissingLowercase]
         );
     }
 
@@ -119,7 +115,7 @@ mod tests {
     fn password_does_not_count_spaces_as_special_characters() {
         assert_eq!(
             Password::parse("Da lat 2026").unwrap_err(),
-            vec![PasswordMissingSpecial]
+            vec![AuthFieldError::PasswordMissingSpecial]
         );
     }
 }

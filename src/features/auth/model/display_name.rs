@@ -1,18 +1,18 @@
 use unicode_normalization::UnicodeNormalization;
 
 use crate::features::auth::constants::DISPLAY_NAME_LENGTH;
-use crate::http::validation::FieldErrorCode;
+use crate::features::auth::error::AuthFieldError;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DisplayName(String);
 
 impl DisplayName {
-    pub fn parse(value: &str) -> Result<DisplayName, Vec<FieldErrorCode>> {
+    pub fn parse(value: &str) -> Result<DisplayName, Vec<AuthFieldError>> {
         let name: String = value.trim().nfc().collect();
         if DISPLAY_NAME_LENGTH.contains(&name.chars().count()) {
             Ok(DisplayName(name))
         } else {
-            Err(vec![FieldErrorCode::DisplayNameLength])
+            Err(vec![AuthFieldError::DisplayNameLength])
         }
     }
 
@@ -24,7 +24,6 @@ impl DisplayName {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::http::validation::FieldErrorCode::DisplayNameLength;
 
     #[test]
     fn display_name_is_trimmed_and_nfc_normalized() {
@@ -41,7 +40,7 @@ mod tests {
         for name in ["", "   ", &"a".repeat(51)] {
             assert_eq!(
                 DisplayName::parse(name).unwrap_err(),
-                vec![DisplayNameLength],
+                vec![AuthFieldError::DisplayNameLength],
                 "{name}"
             );
         }

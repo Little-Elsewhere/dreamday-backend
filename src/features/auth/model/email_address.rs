@@ -1,14 +1,14 @@
-use crate::http::validation::FieldErrorCode;
+use crate::features::auth::error::AuthFieldError;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct EmailAddress(String);
 
 impl EmailAddress {
-    pub fn parse(value: &str) -> Result<EmailAddress, Vec<FieldErrorCode>> {
+    pub fn parse(value: &str) -> Result<EmailAddress, Vec<AuthFieldError>> {
         let email = value.trim().to_lowercase();
         match email.parse::<lettre::Address>() {
             Ok(address) if address.domain().contains('.') => Ok(EmailAddress(email)),
-            _ => Err(vec![FieldErrorCode::EmailInvalid]),
+            _ => Err(vec![AuthFieldError::EmailInvalid]),
         }
     }
 
@@ -20,7 +20,6 @@ impl EmailAddress {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::http::validation::FieldErrorCode::EmailInvalid;
 
     #[test]
     fn email_is_trimmed_and_lowercased() {
@@ -63,7 +62,7 @@ mod tests {
         ] {
             assert_eq!(
                 EmailAddress::parse(email).unwrap_err(),
-                vec![EmailInvalid],
+                vec![AuthFieldError::EmailInvalid],
                 "{email}"
             );
         }
