@@ -7,8 +7,8 @@ use crate::app::AppState;
 use crate::auth::dto::RegisterRequest;
 use crate::auth::model::Registration;
 use crate::auth::service;
-use crate::shared::error::AppError;
-use crate::shared::extract::AppJson;
+use crate::http::error::AppError;
+use crate::http::extract::AppJson;
 use crate::shared::locale::Locale;
 
 pub fn router() -> Router<AppState> {
