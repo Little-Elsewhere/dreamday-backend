@@ -9,7 +9,7 @@ struct HealthBody {
     status: &'static str,
 }
 
-pub fn router() -> Router<AppState> {
+pub(crate) fn router() -> Router<AppState> {
     Router::new().route("/health", get(health))
 }
 

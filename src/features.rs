@@ -1,2 +1,2 @@
-pub mod auth;
-pub mod health;
+pub(crate) mod auth;
+pub(crate) mod health;

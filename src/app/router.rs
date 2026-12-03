@@ -8,7 +8,7 @@ use crate::http::error::AppError;
 pub fn build_router(state: AppState) -> Router {
     let routes = Router::new()
         .merge(health::router())
-        .merge(auth::router())
+        .nest("/auth", auth::router())
         .fallback(respond_not_found);
     middleware::apply(routes).with_state(state)
 }
