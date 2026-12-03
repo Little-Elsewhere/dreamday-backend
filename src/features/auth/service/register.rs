@@ -1,9 +1,11 @@
 use crate::app::AppState;
-use crate::features::auth::db;
-use crate::features::auth::emails::{render_account_exists_email, render_verification_email};
+use crate::features::auth::db::users as db;
+use crate::features::auth::mail::verify_email::{
+    render_account_exists_email, render_verification_email,
+};
 use crate::features::auth::model::{NewUser, Registration};
-use crate::features::auth::password::hash_password;
-use crate::features::auth::token::issue_verification_token;
+use crate::features::auth::security::password_hash::hash_password;
+use crate::features::auth::service::email_token::issue_verification_token;
 use crate::http::error::AppError;
 use crate::infra::mailer;
 use crate::shared::crypto;
