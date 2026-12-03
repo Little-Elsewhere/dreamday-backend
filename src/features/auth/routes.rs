@@ -4,9 +4,9 @@ use axum::http::StatusCode;
 use axum::routing::post;
 
 use crate::app::AppState;
-use crate::auth::dto::RegisterRequest;
-use crate::auth::model::Registration;
-use crate::auth::service;
+use crate::features::auth::dto::RegisterRequest;
+use crate::features::auth::model::Registration;
+use crate::features::auth::service;
 use crate::http::error::AppError;
 use crate::http::extract::AppJson;
 use crate::shared::locale::Locale;
