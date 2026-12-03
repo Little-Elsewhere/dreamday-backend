@@ -1,6 +1,5 @@
 use askama::Template;
 
-use crate::app::AppState;
 use crate::auth::model::EmailAddress;
 use crate::infra::mailer::Email;
 use crate::shared::error::AppError;
@@ -65,13 +64,4 @@ pub fn render_account_exists_email(
         subject: subject.to_string(),
         body,
     })
-}
-
-pub fn send_in_background(state: &AppState, email: Email) {
-    let mailer = state.mailer.clone();
-    state.background_tasks.spawn(async move {
-        if let Err(error) = mailer.send(&email).await {
-            tracing::error!(%error, "email was not sent");
-        }
-    });
 }

@@ -1,8 +1,15 @@
+mod constants;
+mod error;
+
 use secrecy::SecretString;
 
+use crate::config::constants::{
+    APP_PORT, APP_URL, DATA_ENCRYPTION_KEY, DATA_HMAC_KEY, DATABASE_URL, DEFAULT_PORT, SMTP_FROM,
+    SMTP_URL,
+};
 use crate::shared::crypto::SecretKey;
 
-const DEFAULT_PORT: u16 = 8000;
+pub use error::ConfigError;
 
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -15,45 +22,34 @@ pub struct Config {
     pub data_hmac_key: SecretKey,
 }
 
-#[derive(Debug, PartialEq, thiserror::Error)]
-pub enum ConfigError {
-    #[error("{name} is not set")]
-    Missing { name: &'static str },
-    #[error("{name} must be {expected}")]
-    Invalid {
-        name: &'static str,
-        expected: &'static str,
-    },
-}
-
 impl Config {
     pub fn from_env() -> Result<Config, ConfigError> {
         Config::from_lookup(|name| std::env::var(name).ok())
     }
 
     fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Config, ConfigError> {
-        let port = match lookup("APP_PORT") {
+        let port = match lookup(APP_PORT) {
             None => DEFAULT_PORT,
             Some(value) => match value.trim().parse::<u16>() {
                 Ok(port) => port,
                 Err(_) => {
                     return Err(ConfigError::Invalid {
-                        name: "APP_PORT",
+                        name: APP_PORT,
                         expected: "a port number",
                     });
                 }
             },
         };
 
-        let database_url = SecretString::from(read_required(&lookup, "DATABASE_URL")?);
-        let app_url = read_required(&lookup, "APP_URL")?
+        let database_url = SecretString::from(read_required(&lookup, DATABASE_URL)?);
+        let app_url = read_required(&lookup, APP_URL)?
             .trim_end_matches('/')
             .to_string();
-        let smtp_url = SecretString::from(read_required(&lookup, "SMTP_URL")?);
-        let smtp_from = read_required(&lookup, "SMTP_FROM")?;
+        let smtp_url = SecretString::from(read_required(&lookup, SMTP_URL)?);
+        let smtp_from = read_required(&lookup, SMTP_FROM)?;
 
-        let data_encryption_key = read_key(&lookup, "DATA_ENCRYPTION_KEY")?;
-        let data_hmac_key = read_key(&lookup, "DATA_HMAC_KEY")?;
+        let data_encryption_key = read_key(&lookup, DATA_ENCRYPTION_KEY)?;
+        let data_hmac_key = read_key(&lookup, DATA_HMAC_KEY)?;
 
         Ok(Config {
             port,
@@ -98,12 +94,12 @@ mod tests {
 
     use super::*;
 
-    const DATABASE_URL: &str = "postgres://user:secret@localhost:5432/dreamday";
+    const DATABASE_URL_VALUE: &str = "postgres://user:secret@localhost:5432/dreamday";
     const ENCRYPTION_KEY: &str = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
     const HMAC_KEY: &str = "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=";
 
     const VALID: [(&str, &str); 6] = [
-        ("DATABASE_URL", DATABASE_URL),
+        ("DATABASE_URL", DATABASE_URL_VALUE),
         ("APP_URL", "https://dreamday.example/"),
         ("SMTP_URL", "smtp://localhost:1025"),
         ("SMTP_FROM", "Dreamday <no-reply@dreamday.example>"),
@@ -155,7 +151,7 @@ mod tests {
     fn reads_database_url() {
         let config = config_with(&[]).unwrap();
 
-        assert_eq!(config.database_url.expose_secret(), DATABASE_URL);
+        assert_eq!(config.database_url.expose_secret(), DATABASE_URL_VALUE);
     }
 
     #[test]

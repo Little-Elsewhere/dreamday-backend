@@ -1,7 +1,9 @@
+mod constants;
+
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
-const MAX_CONNECTIONS: u32 = 5;
+use crate::infra::db::constants::MAX_CONNECTIONS;
 
 pub async fn connect(database_url: &str) -> Result<PgPool, sqlx::Error> {
     PgPoolOptions::new()
