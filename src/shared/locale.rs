@@ -1,17 +1,11 @@
-use std::convert::Infallible;
-
-use axum::extract::FromRequestParts;
-use axum::http::header::ACCEPT_LANGUAGE;
-use axum::http::request::Parts;
-
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Locale {
+pub(crate) enum Locale {
     Vi,
     En,
 }
 
 impl Locale {
-    pub fn from_accept_language(header: &str) -> Locale {
+    pub(crate) fn from_accept_language(header: &str) -> Locale {
         let first_tag = header.split([',', ';']).next().unwrap_or("").trim();
         let language = first_tag.split('-').next().unwrap_or("");
         if language.eq_ignore_ascii_case("vi") {
@@ -21,27 +15,11 @@ impl Locale {
         }
     }
 
-    pub fn code(self) -> &'static str {
+    pub(crate) fn code(self) -> &'static str {
         match self {
             Locale::Vi => "vi",
             Locale::En => "en",
         }
-    }
-}
-
-impl<S> FromRequestParts<S> for Locale
-where
-    S: Send + Sync,
-{
-    type Rejection = Infallible;
-
-    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Locale, Infallible> {
-        let header = parts
-            .headers
-            .get(ACCEPT_LANGUAGE)
-            .and_then(|value| value.to_str().ok())
-            .unwrap_or("");
-        Ok(Locale::from_accept_language(header))
     }
 }
 

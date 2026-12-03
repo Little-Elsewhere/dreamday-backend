@@ -1,0 +1,54 @@
+use crate::app::AppState;
+use crate::features::auth::db::users::{self, NewUser};
+use crate::features::auth::error::AuthError;
+use crate::features::auth::mail::account_exists::render_account_exists_email;
+use crate::features::auth::mail::verify_email::render_verification_email;
+use crate::features::auth::model::Registration;
+use crate::features::auth::security::password_hash::hash_password;
+use crate::features::auth::service::email_token::issue_verification_token;
+use crate::infra::mailer;
+use crate::shared::crypto;
+use crate::shared::locale::Locale;
+
+pub(crate) async fn register(
+    state: &AppState,
+    registration: Registration,
+    locale: Locale,
+) -> Result<(), AuthError> {
+    let Registration {
+        email,
+        password,
+        display_name,
+    } = registration;
+    let key = &state.config.data_encryption_key;
+    let now = state.clock.now();
+    let new_user = NewUser {
+        email_ciphertext: crypto::encrypt(key, email.as_str()),
+        email_hmac: crypto::hmac(&state.config.data_hmac_key, email.as_str()),
+        password_hash: hash_password(password).await?,
+        display_name_ciphertext: crypto::encrypt(key, display_name.as_str()),
+        created_at: now,
+    };
+    let app_url = &state.config.app_url;
+
+    let mut tx = state.db.begin().await?;
+    let message = match users::insert_user_unless_email_exists(&mut tx, &new_user).await? {
+        Some(user_id) => {
+            let token = issue_verification_token(&mut tx, user_id, now).await?;
+            render_verification_email(app_url, &email, &token, locale)?
+        }
+        None => {
+            let existing = users::lock_user_by_email_hmac(&mut tx, &new_user.email_hmac).await?;
+            if existing.email_verified_at.is_some() {
+                render_account_exists_email(app_url, &email, locale)?
+            } else {
+                let token = issue_verification_token(&mut tx, existing.id, now).await?;
+                render_verification_email(app_url, &email, &token, locale)?
+            }
+        }
+    };
+    tx.commit().await?;
+
+    mailer::send_in_background(&state.background_tasks, state.mailer.clone(), message);
+    Ok(())
+}

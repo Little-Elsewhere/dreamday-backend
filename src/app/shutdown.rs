@@ -1,0 +1,52 @@
+use tokio::signal;
+use tokio_util::task::TaskTracker;
+
+pub(super) async fn wait_for_signal() {
+    let ctrl_c = async {
+        signal::ctrl_c()
+            .await
+            .expect("the Ctrl+C handler can be installed");
+    };
+    let terminate = async {
+        signal::unix::signal(signal::unix::SignalKind::terminate())
+            .expect("the SIGTERM handler can be installed")
+            .recv()
+            .await;
+    };
+
+    tokio::select! {
+        () = ctrl_c => {},
+        () = terminate => {},
+    }
+    tracing::info!("shutdown signal received");
+}
+
+pub(super) async fn drain(background_tasks: &TaskTracker) {
+    tracing::info!("waiting for background tasks to finish");
+    background_tasks.close();
+    background_tasks.wait().await;
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Duration;
+
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn drain_waits_for_background_tasks_to_finish() {
+        let background_tasks = TaskTracker::new();
+        let finished = Arc::new(AtomicBool::new(false));
+        let flag = finished.clone();
+        background_tasks.spawn(async move {
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            flag.store(true, Ordering::SeqCst);
+        });
+
+        drain(&background_tasks).await;
+
+        assert!(finished.load(Ordering::SeqCst));
+    }
+}
