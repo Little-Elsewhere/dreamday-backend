@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use crate::auth::model::{NewEmailToken, NewUser, RegisteredUser, TokenPurpose};
+use crate::features::auth::model::{NewEmailToken, NewUser, RegisteredUser, TokenPurpose};
 
 pub async fn insert_user_unless_email_exists(
     conn: &mut PgConnection,

@@ -2,8 +2,8 @@ use axum::Router;
 
 use crate::app::AppState;
 use crate::app::middleware;
+use crate::features::{auth, health};
 use crate::http::error::AppError;
-use crate::{auth, health};
 
 pub fn build_router(state: AppState) -> Router {
     let routes = Router::new()

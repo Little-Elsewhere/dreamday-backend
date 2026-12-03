@@ -1,7 +1,7 @@
 use argon2::Argon2;
 use argon2::password_hash::PasswordHasher;
 
-use crate::auth::model::Password;
+use crate::features::auth::model::Password;
 use crate::http::error::AppError;
 
 pub async fn hash_password(password: Password) -> Result<String, AppError> {

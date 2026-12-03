@@ -5,8 +5,8 @@ use sha2::{Digest, Sha256};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use crate::auth::db;
-use crate::auth::model::{NewEmailToken, TokenPurpose};
+use crate::features::auth::db;
+use crate::features::auth::model::{NewEmailToken, TokenPurpose};
 
 const EMAIL_TOKEN_LIFETIME: TimeDelta = TimeDelta::minutes(15);
 

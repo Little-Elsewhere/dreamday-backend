@@ -5,7 +5,7 @@ use chrono::{DateTime, Utc};
 use unicode_normalization::UnicodeNormalization;
 use uuid::Uuid;
 
-use crate::auth::dto::RegisterRequest;
+use crate::features::auth::dto::RegisterRequest;
 use crate::http::validation::{FieldErrorCode, FieldErrors};
 
 const DISPLAY_NAME_LENGTH: RangeInclusive<usize> = 1..=50;
