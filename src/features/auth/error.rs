@@ -1,0 +1,76 @@
+use crate::http::error::AppError;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr)]
+pub enum AuthFieldError {
+    EmailInvalid,
+    DisplayNameLength,
+    PasswordLength,
+    PasswordMissingUppercase,
+    PasswordMissingLowercase,
+    PasswordMissingDigit,
+    PasswordMissingSpecial,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum AuthError {
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+    #[error(transparent)]
+    PasswordHash(#[from] argon2::password_hash::Error),
+    #[error(transparent)]
+    Template(#[from] askama::Error),
+    #[error(transparent)]
+    Join(#[from] tokio::task::JoinError),
+}
+
+impl From<AuthError> for AppError {
+    fn from(_error: AuthError) -> AppError {
+        AppError::NotFound
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::StatusCode;
+    use axum::response::IntoResponse;
+
+    use super::*;
+
+    #[test]
+    fn field_error_codes_are_snake_case_strings() {
+        let codes: Vec<&'static str> = [
+            AuthFieldError::EmailInvalid,
+            AuthFieldError::DisplayNameLength,
+            AuthFieldError::PasswordLength,
+            AuthFieldError::PasswordMissingUppercase,
+            AuthFieldError::PasswordMissingLowercase,
+            AuthFieldError::PasswordMissingDigit,
+            AuthFieldError::PasswordMissingSpecial,
+        ]
+        .into_iter()
+        .map(Into::into)
+        .collect();
+
+        assert_eq!(
+            codes,
+            [
+                "email_invalid",
+                "display_name_length",
+                "password_length",
+                "password_missing_uppercase",
+                "password_missing_lowercase",
+                "password_missing_digit",
+                "password_missing_special",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_database_error_becomes_internal_error() {
+        let error = AuthError::Database(sqlx::Error::PoolTimedOut);
+
+        let response = AppError::from(error).into_response();
+
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
+}
