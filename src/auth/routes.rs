@@ -3,13 +3,13 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::post;
 
+use crate::app::AppState;
 use crate::auth::dto::RegisterRequest;
 use crate::auth::model::Registration;
 use crate::auth::service;
 use crate::shared::error::AppError;
 use crate::shared::extract::AppJson;
 use crate::shared::locale::Locale;
-use crate::shared::state::AppState;
 
 pub fn router() -> Router<AppState> {
     Router::new().route("/auth/register", post(register))

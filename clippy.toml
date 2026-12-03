@@ -1,3 +1,4 @@
 disallowed-methods = [
     { path = "chrono::Utc::now", reason = "use the Clock in AppState" },
+    { path = "tokio::task::spawn", reason = "spawn on the TaskTracker in AppState so shutdown waits for the task" },
 ]

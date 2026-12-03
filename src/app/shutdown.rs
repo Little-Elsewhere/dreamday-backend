@@ -1,6 +1,31 @@
+use tokio::signal;
 use tokio_util::task::TaskTracker;
 
-pub(super) async fn drain(_background_tasks: &TaskTracker) {}
+pub(super) async fn wait_for_signal() {
+    let ctrl_c = async {
+        signal::ctrl_c()
+            .await
+            .expect("the Ctrl+C handler can be installed");
+    };
+    let terminate = async {
+        signal::unix::signal(signal::unix::SignalKind::terminate())
+            .expect("the SIGTERM handler can be installed")
+            .recv()
+            .await;
+    };
+
+    tokio::select! {
+        () = ctrl_c => {},
+        () = terminate => {},
+    }
+    tracing::info!("shutdown signal received");
+}
+
+pub(super) async fn drain(background_tasks: &TaskTracker) {
+    tracing::info!("waiting for background tasks to finish");
+    background_tasks.close();
+    background_tasks.wait().await;
+}
 
 #[cfg(test)]
 mod tests {
