@@ -7,4 +7,4 @@ mod routes;
 mod service;
 mod token;
 
-pub use routes::router;
+pub(crate) use routes::router;

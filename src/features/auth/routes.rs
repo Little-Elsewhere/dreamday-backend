@@ -11,8 +11,8 @@ use crate::http::error::AppError;
 use crate::http::extract::AppJson;
 use crate::shared::locale::Locale;
 
-pub fn router() -> Router<AppState> {
-    Router::new().route("/auth/register", post(register))
+pub(crate) fn router() -> Router<AppState> {
+    Router::new().route("/register", post(register))
 }
 
 async fn register(
