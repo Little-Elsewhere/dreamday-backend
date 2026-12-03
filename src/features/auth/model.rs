@@ -4,8 +4,8 @@ mod password;
 mod registration;
 mod token_purpose;
 
-pub use display_name::DisplayName;
-pub use email_address::EmailAddress;
-pub use password::Password;
-pub use registration::Registration;
-pub use token_purpose::TokenPurpose;
+pub(crate) use display_name::DisplayName;
+pub(crate) use email_address::EmailAddress;
+pub(crate) use password::Password;
+pub(crate) use registration::Registration;
+pub(crate) use token_purpose::TokenPurpose;

@@ -1,4 +1,4 @@
 mod json;
 mod locale;
 
-pub use json::AppJson;
+pub(crate) use json::AppJson;

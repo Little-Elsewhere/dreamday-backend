@@ -10,7 +10,7 @@ use crate::infra::mailer;
 use crate::shared::crypto;
 use crate::shared::locale::Locale;
 
-pub async fn register(
+pub(crate) async fn register(
     state: &AppState,
     registration: Registration,
     locale: Locale,

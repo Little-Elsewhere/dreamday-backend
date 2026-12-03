@@ -5,7 +5,7 @@ use crate::shared::crypto::SecretKey;
 
 type HmacSha256 = Hmac<Sha256>;
 
-pub fn hmac(key: &SecretKey, value: &str) -> Vec<u8> {
+pub(crate) fn hmac(key: &SecretKey, value: &str) -> Vec<u8> {
     let mut mac =
         HmacSha256::new_from_slice(&key.bytes()).expect("HMAC accepts keys of any length");
     mac.update(value.as_bytes());

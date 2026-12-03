@@ -1,2 +1,2 @@
-pub mod account_exists;
-pub mod verify_email;
+pub(crate) mod account_exists;
+pub(crate) mod verify_email;

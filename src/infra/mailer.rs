@@ -9,7 +9,7 @@ use tokio_util::task::TaskTracker;
 
 pub use error::MailError;
 pub use fake::FakeMailer;
-pub use smtp::SmtpMailer;
+pub(crate) use smtp::SmtpMailer;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Email {

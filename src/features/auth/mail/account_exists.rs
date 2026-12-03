@@ -13,7 +13,7 @@ struct AccountExistsTemplate<'a> {
     reset_link: &'a str,
 }
 
-pub fn render_account_exists_email(
+pub(crate) fn render_account_exists_email(
     app_url: &str,
     to: &EmailAddress,
     locale: Locale,

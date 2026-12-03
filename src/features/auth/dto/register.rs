@@ -4,10 +4,10 @@ use crate::features::auth::model::{DisplayName, EmailAddress, Password, Registra
 use crate::http::validation::FieldErrors;
 
 #[derive(Deserialize)]
-pub struct RegisterRequest {
-    pub email: String,
-    pub password: String,
-    pub display_name: String,
+pub(crate) struct RegisterRequest {
+    pub(crate) email: String,
+    pub(crate) password: String,
+    pub(crate) display_name: String,
 }
 
 impl TryFrom<RegisterRequest> for Registration {

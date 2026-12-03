@@ -4,4 +4,4 @@ use crate::http::error::AppError;
 
 #[derive(FromRequest)]
 #[from_request(via(axum::Json), rejection(AppError))]
-pub struct AppJson<T>(pub T);
+pub(crate) struct AppJson<T>(pub(crate) T);

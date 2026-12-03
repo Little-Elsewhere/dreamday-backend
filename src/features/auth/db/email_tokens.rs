@@ -4,15 +4,15 @@ use uuid::Uuid;
 
 use crate::features::auth::model::TokenPurpose;
 
-pub struct NewEmailToken {
-    pub user_id: Uuid,
-    pub purpose: TokenPurpose,
-    pub token_hash: Vec<u8>,
-    pub created_at: DateTime<Utc>,
-    pub expires_at: DateTime<Utc>,
+pub(crate) struct NewEmailToken {
+    pub(crate) user_id: Uuid,
+    pub(crate) purpose: TokenPurpose,
+    pub(crate) token_hash: Vec<u8>,
+    pub(crate) created_at: DateTime<Utc>,
+    pub(crate) expires_at: DateTime<Utc>,
 }
 
-pub async fn revoke_email_tokens(
+pub(crate) async fn revoke_email_tokens(
     conn: &mut PgConnection,
     user_id: Uuid,
     purpose: TokenPurpose,
@@ -30,7 +30,7 @@ pub async fn revoke_email_tokens(
     Ok(())
 }
 
-pub async fn insert_email_token(
+pub(crate) async fn insert_email_token(
     conn: &mut PgConnection,
     token: &NewEmailToken,
 ) -> Result<(), sqlx::Error> {

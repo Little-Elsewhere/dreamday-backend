@@ -12,7 +12,7 @@ struct VerifyEmailTemplate<'a> {
     link: &'a str,
 }
 
-pub fn render_verification_email(
+pub(crate) fn render_verification_email(
     app_url: &str,
     to: &EmailAddress,
     token: &str,

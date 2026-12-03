@@ -2,20 +2,20 @@ use chrono::{DateTime, Utc};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-pub struct NewUser {
-    pub email_ciphertext: Vec<u8>,
-    pub email_hmac: Vec<u8>,
-    pub password_hash: String,
-    pub display_name_ciphertext: Vec<u8>,
-    pub created_at: DateTime<Utc>,
+pub(crate) struct NewUser {
+    pub(crate) email_ciphertext: Vec<u8>,
+    pub(crate) email_hmac: Vec<u8>,
+    pub(crate) password_hash: String,
+    pub(crate) display_name_ciphertext: Vec<u8>,
+    pub(crate) created_at: DateTime<Utc>,
 }
 
-pub struct RegisteredUser {
-    pub id: Uuid,
-    pub email_verified_at: Option<DateTime<Utc>>,
+pub(crate) struct RegisteredUser {
+    pub(crate) id: Uuid,
+    pub(crate) email_verified_at: Option<DateTime<Utc>>,
 }
 
-pub async fn insert_user_unless_email_exists(
+pub(crate) async fn insert_user_unless_email_exists(
     conn: &mut PgConnection,
     user: &NewUser,
 ) -> Result<Option<Uuid>, sqlx::Error> {
@@ -34,7 +34,7 @@ pub async fn insert_user_unless_email_exists(
     .await
 }
 
-pub async fn lock_user_by_email_hmac(
+pub(crate) async fn lock_user_by_email_hmac(
     conn: &mut PgConnection,
     email_hmac: &[u8],
 ) -> Result<RegisteredUser, sqlx::Error> {

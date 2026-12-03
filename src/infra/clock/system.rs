@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 
 use crate::infra::clock::Clock;
 
-pub struct SystemClock;
+pub(crate) struct SystemClock;
 
 impl Clock for SystemClock {
     #[expect(clippy::disallowed_methods)]

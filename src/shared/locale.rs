@@ -1,11 +1,11 @@
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Locale {
+pub(crate) enum Locale {
     Vi,
     En,
 }
 
 impl Locale {
-    pub fn from_accept_language(header: &str) -> Locale {
+    pub(crate) fn from_accept_language(header: &str) -> Locale {
         let first_tag = header.split([',', ';']).next().unwrap_or("").trim();
         let language = first_tag.split('-').next().unwrap_or("");
         if language.eq_ignore_ascii_case("vi") {
@@ -15,7 +15,7 @@ impl Locale {
         }
     }
 
-    pub fn code(self) -> &'static str {
+    pub(crate) fn code(self) -> &'static str {
         match self {
             Locale::Vi => "vi",
             Locale::En => "en",

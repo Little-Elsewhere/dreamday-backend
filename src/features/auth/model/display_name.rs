@@ -4,10 +4,10 @@ use crate::features::auth::constants::DISPLAY_NAME_LENGTH;
 use crate::features::auth::error::AuthFieldError;
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct DisplayName(String);
+pub(crate) struct DisplayName(String);
 
 impl DisplayName {
-    pub fn parse(value: &str) -> Result<DisplayName, Vec<AuthFieldError>> {
+    pub(crate) fn parse(value: &str) -> Result<DisplayName, Vec<AuthFieldError>> {
         let name: String = value.trim().nfc().collect();
         if DISPLAY_NAME_LENGTH.contains(&name.chars().count()) {
             Ok(DisplayName(name))
@@ -16,7 +16,7 @@ impl DisplayName {
         }
     }
 
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
 }
