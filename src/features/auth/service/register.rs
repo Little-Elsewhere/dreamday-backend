@@ -1,9 +1,8 @@
 use crate::app::AppState;
-use crate::features::auth::db::users as db;
-use crate::features::auth::mail::verify_email::{
-    render_account_exists_email, render_verification_email,
-};
-use crate::features::auth::model::{NewUser, Registration};
+use crate::features::auth::db::users::{self, NewUser};
+use crate::features::auth::mail::account_exists::render_account_exists_email;
+use crate::features::auth::mail::verify_email::render_verification_email;
+use crate::features::auth::model::Registration;
 use crate::features::auth::security::password_hash::hash_password;
 use crate::features::auth::service::email_token::issue_verification_token;
 use crate::http::error::AppError;
@@ -33,13 +32,13 @@ pub async fn register(
     let app_url = &state.config.app_url;
 
     let mut tx = state.db.begin().await?;
-    let message = match db::insert_user_unless_email_exists(&mut tx, &new_user).await? {
+    let message = match users::insert_user_unless_email_exists(&mut tx, &new_user).await? {
         Some(user_id) => {
             let token = issue_verification_token(&mut tx, user_id, now).await?;
             render_verification_email(app_url, &email, &token, locale)?
         }
         None => {
-            let existing = db::lock_user_by_email_hmac(&mut tx, &new_user.email_hmac).await?;
+            let existing = users::lock_user_by_email_hmac(&mut tx, &new_user.email_hmac).await?;
             if existing.email_verified_at.is_some() {
                 render_account_exists_email(app_url, &email, locale)?
             } else {

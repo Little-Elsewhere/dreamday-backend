@@ -1,5 +1,7 @@
+mod constants;
 mod db;
 mod dto;
+mod handlers;
 mod mail;
 mod model;
 mod routes;
