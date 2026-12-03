@@ -1,3 +1,4 @@
+use crate::app::AppState;
 use crate::auth::db;
 use crate::auth::emails::{
     render_account_exists_email, render_verification_email, send_in_background,
@@ -8,7 +9,6 @@ use crate::auth::token::issue_verification_token;
 use crate::shared::crypto;
 use crate::shared::error::AppError;
 use crate::shared::locale::Locale;
-use crate::shared::state::AppState;
 
 pub async fn register(
     state: &AppState,

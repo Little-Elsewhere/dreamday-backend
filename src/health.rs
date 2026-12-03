@@ -2,7 +2,7 @@ use axum::routing::get;
 use axum::{Json, Router};
 use serde::Serialize;
 
-use crate::shared::state::AppState;
+use crate::app::AppState;
 
 #[derive(Serialize)]
 struct HealthBody {
