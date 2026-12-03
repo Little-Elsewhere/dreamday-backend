@@ -2,7 +2,18 @@ use chrono::{DateTime, Utc};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use crate::features::auth::model::{NewEmailToken, NewUser, RegisteredUser, TokenPurpose};
+pub struct NewUser {
+    pub email_ciphertext: Vec<u8>,
+    pub email_hmac: Vec<u8>,
+    pub password_hash: String,
+    pub display_name_ciphertext: Vec<u8>,
+    pub created_at: DateTime<Utc>,
+}
+
+pub struct RegisteredUser {
+    pub id: Uuid,
+    pub email_verified_at: Option<DateTime<Utc>>,
+}
 
 pub async fn insert_user_unless_email_exists(
     conn: &mut PgConnection,
@@ -34,40 +45,4 @@ pub async fn lock_user_by_email_hmac(
     )
     .fetch_one(conn)
     .await
-}
-
-pub async fn revoke_email_tokens(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-    purpose: TokenPurpose,
-    revoked_at: DateTime<Utc>,
-) -> Result<(), sqlx::Error> {
-    sqlx::query!(
-        "UPDATE email_tokens SET revoked_at = $3
-         WHERE user_id = $1 AND purpose = $2 AND consumed_at IS NULL AND revoked_at IS NULL",
-        user_id,
-        purpose.as_str(),
-        revoked_at
-    )
-    .execute(conn)
-    .await?;
-    Ok(())
-}
-
-pub async fn insert_email_token(
-    conn: &mut PgConnection,
-    token: &NewEmailToken,
-) -> Result<(), sqlx::Error> {
-    sqlx::query!(
-        "INSERT INTO email_tokens (user_id, purpose, token_hash, created_at, expires_at)
-         VALUES ($1, $2, $3, $4, $5)",
-        token.user_id,
-        token.purpose.as_str(),
-        token.token_hash,
-        token.created_at,
-        token.expires_at
-    )
-    .execute(conn)
-    .await?;
-    Ok(())
 }
