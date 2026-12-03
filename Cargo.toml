@@ -8,6 +8,7 @@ unsafe_code = "forbid"
 
 [lints.clippy]
 dbg_macro = "deny"
+mod_module_files = "warn"
 todo = "deny"
 unimplemented = "deny"
 
