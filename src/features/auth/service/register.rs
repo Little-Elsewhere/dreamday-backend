@@ -5,7 +5,9 @@ use crate::features::auth::mail::account_exists::render_account_exists_email;
 use crate::features::auth::mail::verify_email::render_verification_email;
 use crate::features::auth::model::Registration;
 use crate::features::auth::security::password_hash::hash_password;
-use crate::features::auth::service::email_token::issue_verification_token;
+use crate::features::auth::service::email_token::{
+    issue_verification_token, reissue_verification_token,
+};
 use crate::infra::mailer;
 use crate::shared::crypto;
 use crate::shared::locale::Locale;
@@ -35,20 +37,28 @@ pub(crate) async fn register(
     let message = match users::insert_user_unless_email_exists(&mut tx, &new_user).await? {
         Some(user_id) => {
             let token = issue_verification_token(&mut tx, user_id, now).await?;
-            render_verification_email(app_url, &email, &token, locale)?
+            Some(render_verification_email(app_url, &email, &token, locale)?)
         }
         None => {
-            let existing = users::lock_user_by_email_hmac(&mut tx, &new_user.email_hmac).await?;
+            let existing = users::lock_user_by_email_hmac(&mut tx, &new_user.email_hmac)
+                .await?
+                .ok_or(sqlx::Error::RowNotFound)?;
             if existing.email_verified_at.is_some() {
-                render_account_exists_email(app_url, &email, locale)?
+                Some(render_account_exists_email(app_url, &email, locale)?)
             } else {
-                let token = issue_verification_token(&mut tx, existing.id, now).await?;
-                render_verification_email(app_url, &email, &token, locale)?
+                match reissue_verification_token(&mut tx, existing.id, now).await? {
+                    Some(token) => {
+                        Some(render_verification_email(app_url, &email, &token, locale)?)
+                    }
+                    None => None,
+                }
             }
         }
     };
     tx.commit().await?;
 
-    mailer::send_in_background(&state.background_tasks, state.mailer.clone(), message);
+    if let Some(message) = message {
+        mailer::send_in_background(&state.background_tasks, state.mailer.clone(), message);
+    }
     Ok(())
 }

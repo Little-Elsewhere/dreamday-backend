@@ -150,8 +150,9 @@ async fn user_auth_r2_concurrent_registrations_of_one_email_are_all_accepted(db:
     }
     assert_eq!(count_users(&app).await, 1);
     assert_eq!(count_active_verification_tokens(&app).await, 1);
-    let emails = app.wait_for_emails(5).await;
-    assert!(emails.iter().all(|email| email.to == "an@example.com"));
+    let emails = app.finish_background_tasks().await;
+    assert_eq!(emails.len(), 1);
+    assert_eq!(emails[0].to, "an@example.com");
 }
 
 #[sqlx::test]

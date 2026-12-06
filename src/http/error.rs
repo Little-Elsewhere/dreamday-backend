@@ -12,6 +12,8 @@ use crate::http::validation::FieldErrors;
 pub(crate) enum AppError {
     #[error("not found")]
     NotFound,
+    #[error("bad request: {0}")]
+    BadRequest(&'static str),
     #[error("request body could not be read")]
     InvalidBody,
     #[error("request body is too large")]
@@ -52,6 +54,7 @@ impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         let (status, code, fields) = match self {
             AppError::NotFound => (StatusCode::NOT_FOUND, "not_found", None),
+            AppError::BadRequest(code) => (StatusCode::BAD_REQUEST, code, None),
             AppError::InvalidBody => (StatusCode::BAD_REQUEST, "invalid_body", None),
             AppError::PayloadTooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", None),
             AppError::RequestTimeout => (StatusCode::REQUEST_TIMEOUT, "request_timeout", None),
