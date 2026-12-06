@@ -37,12 +37,27 @@ pub(crate) async fn insert_user_unless_email_exists(
 pub(crate) async fn lock_user_by_email_hmac(
     conn: &mut PgConnection,
     email_hmac: &[u8],
-) -> Result<RegisteredUser, sqlx::Error> {
+) -> Result<Option<RegisteredUser>, sqlx::Error> {
     sqlx::query_as!(
         RegisteredUser,
         "SELECT id, email_verified_at FROM users WHERE email_hmac = $1 FOR UPDATE",
         email_hmac
     )
-    .fetch_one(conn)
+    .fetch_optional(conn)
     .await
+}
+
+pub(crate) async fn update_user_email_verified_at(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    verified_at: DateTime<Utc>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE users SET email_verified_at = $2, updated_at = $2 WHERE id = $1",
+        user_id,
+        verified_at
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
 }

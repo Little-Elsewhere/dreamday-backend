@@ -14,6 +14,10 @@ pub(crate) enum AuthFieldError {
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum AuthError {
+    #[error("the email token is invalid")]
+    TokenInvalid,
+    #[error("the email token has expired")]
+    TokenExpired,
     #[error(transparent)]
     Database(#[from] sqlx::Error),
     #[error(transparent)]
@@ -27,6 +31,8 @@ pub(crate) enum AuthError {
 impl From<AuthError> for AppError {
     fn from(error: AuthError) -> AppError {
         match error {
+            AuthError::TokenInvalid => AppError::BadRequest("token_invalid"),
+            AuthError::TokenExpired => AppError::BadRequest("token_expired"),
             AuthError::Database(_)
             | AuthError::PasswordHash(_)
             | AuthError::Template(_)
