@@ -1,0 +1,66 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::Router;
+use chrono::{DateTime, TimeZone, Utc};
+use dreamday_backend::app::{AppState, build_router};
+use dreamday_backend::config::Config;
+use dreamday_backend::infra::clock::FakeClock;
+use dreamday_backend::infra::mailer::{Email, FakeMailer};
+use dreamday_backend::shared::crypto::SecretKey;
+use secrecy::SecretString;
+use sqlx::PgPool;
+use tokio_util::task::TaskTracker;
+
+use super::constants::{APP_URL, ENCRYPTION_KEY, HMAC_KEY};
+
+pub(crate) struct TestApp {
+    pub(crate) router: Router,
+    pub(crate) clock: Arc<FakeClock>,
+    pub(crate) mailer: Arc<FakeMailer>,
+    pub(crate) db: PgPool,
+}
+
+pub(crate) fn get_start_time() -> DateTime<Utc> {
+    Utc.with_ymd_and_hms(2026, 1, 15, 9, 0, 0).unwrap()
+}
+
+pub(crate) fn build_test_app(db: PgPool) -> TestApp {
+    let clock = Arc::new(FakeClock::new(get_start_time()));
+    let mailer = Arc::new(FakeMailer::default());
+    let state = AppState {
+        config: Arc::new(Config {
+            port: 0,
+            database_url: SecretString::from(""),
+            app_url: APP_URL.to_string(),
+            smtp_url: SecretString::from(""),
+            smtp_from: String::new(),
+            data_encryption_key: SecretKey::from_base64(ENCRYPTION_KEY).unwrap(),
+            data_hmac_key: SecretKey::from_base64(HMAC_KEY).unwrap(),
+        }),
+        clock: clock.clone(),
+        db: db.clone(),
+        mailer: mailer.clone(),
+        background_tasks: TaskTracker::new(),
+    };
+
+    TestApp {
+        router: build_router(state),
+        clock,
+        mailer,
+        db,
+    }
+}
+
+impl TestApp {
+    pub(crate) async fn wait_for_emails(&self, count: usize) -> Vec<Email> {
+        for _ in 0..100 {
+            let sent = self.mailer.sent();
+            if sent.len() >= count {
+                return sent;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("expected {count} emails, got {}", self.mailer.sent().len());
+    }
+}
