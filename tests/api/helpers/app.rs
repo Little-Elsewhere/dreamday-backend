@@ -19,6 +19,7 @@ pub(crate) struct TestApp {
     pub(crate) clock: Arc<FakeClock>,
     pub(crate) mailer: Arc<FakeMailer>,
     pub(crate) db: PgPool,
+    background_tasks: TaskTracker,
 }
 
 pub(crate) fn get_start_time() -> DateTime<Utc> {
@@ -28,6 +29,7 @@ pub(crate) fn get_start_time() -> DateTime<Utc> {
 pub(crate) fn build_test_app(db: PgPool) -> TestApp {
     let clock = Arc::new(FakeClock::new(get_start_time()));
     let mailer = Arc::new(FakeMailer::default());
+    let background_tasks = TaskTracker::new();
     let state = AppState {
         config: Arc::new(Config {
             port: 0,
@@ -41,7 +43,7 @@ pub(crate) fn build_test_app(db: PgPool) -> TestApp {
         clock: clock.clone(),
         db: db.clone(),
         mailer: mailer.clone(),
-        background_tasks: TaskTracker::new(),
+        background_tasks: background_tasks.clone(),
     };
 
     TestApp {
@@ -49,6 +51,7 @@ pub(crate) fn build_test_app(db: PgPool) -> TestApp {
         clock,
         mailer,
         db,
+        background_tasks,
     }
 }
 
@@ -62,5 +65,12 @@ impl TestApp {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
         panic!("expected {count} emails, got {}", self.mailer.sent().len());
+    }
+
+    pub(crate) async fn finish_background_tasks(&self) -> Vec<Email> {
+        self.background_tasks.close();
+        self.background_tasks.wait().await;
+        self.background_tasks.reopen();
+        self.mailer.sent()
     }
 }
