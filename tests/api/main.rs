@@ -1,5 +1,4 @@
-mod auth_register;
-mod auth_schema;
+mod auth;
 mod database;
 mod health;
 mod helpers;
