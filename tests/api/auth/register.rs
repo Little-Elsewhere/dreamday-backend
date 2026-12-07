@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use tokio::task::JoinSet;
 
+use super::assert_stored_nowhere;
 use crate::helpers;
 use crate::helpers::{APP_URL, TestApp};
 
@@ -321,30 +322,7 @@ async fn user_auth_s46_stores_no_plaintext_email_or_display_name(db: PgPool) {
     register(&app, "an@example.com", VALID_PASSWORD, "Nguyễn Văn An").await;
     let emails = app.wait_for_emails(1).await;
 
-    let tables: Vec<String> = sqlx::query_scalar(
-        "SELECT table_name::text FROM information_schema.tables WHERE table_schema = 'public'",
-    )
-    .fetch_all(&app.db)
-    .await
-    .unwrap();
-    for table in tables {
-        let rows: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-            "SELECT row_to_json(t)::text FROM {table} t"
-        )))
-        .fetch_all(&app.db)
-        .await
-        .unwrap();
-        for row in rows {
-            for plaintext in ["an@example.com", "Nguyễn Văn An"] {
-                let hex: String = plaintext
-                    .bytes()
-                    .map(|byte| format!("{byte:02x}"))
-                    .collect();
-                assert!(!row.contains(plaintext), "{table} stores {plaintext}");
-                assert!(!row.contains(&hex), "{table} stores {plaintext} as bytes");
-            }
-        }
-    }
+    assert_stored_nowhere(&app, &["an@example.com", "Nguyễn Văn An"]).await;
     assert_eq!(emails[0].to, "an@example.com");
 
     let again = register(&app, "AN@example.com", VALID_PASSWORD, "An").await;
