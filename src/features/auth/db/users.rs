@@ -15,6 +15,12 @@ pub(crate) struct RegisteredUser {
     pub(crate) email_verified_at: Option<DateTime<Utc>>,
 }
 
+pub(crate) struct LoginUser {
+    pub(crate) id: Uuid,
+    pub(crate) password_hash: String,
+    pub(crate) email_verified_at: Option<DateTime<Utc>>,
+}
+
 pub(crate) async fn insert_user_unless_email_exists(
     conn: &mut PgConnection,
     user: &NewUser,
@@ -41,6 +47,19 @@ pub(crate) async fn lock_user_by_email_hmac(
     sqlx::query_as!(
         RegisteredUser,
         "SELECT id, email_verified_at FROM users WHERE email_hmac = $1 FOR UPDATE",
+        email_hmac
+    )
+    .fetch_optional(conn)
+    .await
+}
+
+pub(crate) async fn find_login_user_by_email_hmac(
+    conn: &mut PgConnection,
+    email_hmac: &[u8],
+) -> Result<Option<LoginUser>, sqlx::Error> {
+    sqlx::query_as!(
+        LoginUser,
+        "SELECT id, password_hash, email_verified_at FROM users WHERE email_hmac = $1",
         email_hmac
     )
     .fetch_optional(conn)

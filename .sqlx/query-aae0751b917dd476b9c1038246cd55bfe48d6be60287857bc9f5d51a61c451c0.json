@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE login_throttles SET\n             failed_count = GREATEST(failed_count - 1, 0),\n             locked_until = CASE WHEN failed_count - 1 >= $3 THEN locked_until END,\n             updated_at = $2\n         WHERE email_hmac = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Timestamptz",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aae0751b917dd476b9c1038246cd55bfe48d6be60287857bc9f5d51a61c451c0"
+}
