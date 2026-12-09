@@ -2,6 +2,7 @@ mod constants;
 mod db;
 mod dto;
 mod error;
+mod extract;
 mod handlers;
 mod mail;
 mod model;
