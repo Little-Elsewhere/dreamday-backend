@@ -1,12 +1,16 @@
 mod login;
+mod logout;
 mod register;
 mod resend_verification;
 mod schema;
+mod session;
 mod verify_email;
 
 use axum::http::StatusCode;
+use chrono::{DateTime, Utc};
 use dreamday_backend::infra::mailer::Email;
 use serde_json::json;
+use sha2::{Digest, Sha256};
 
 use crate::helpers::{TestApp, TestResponse};
 
@@ -36,6 +40,27 @@ async fn login(app: &TestApp, email: &str, password: &str) -> TestResponse {
         json!({ "email": email, "password": password }),
     )
     .await
+}
+
+async fn start_session(app: &TestApp, email: &str) -> String {
+    let response = login(app, email, "Dalat@2026").await;
+    assert_eq!(response.status, StatusCode::OK);
+    response.json()["token"].as_str().unwrap().to_string()
+}
+
+async fn check_session(app: &TestApp, token: &str) -> TestResponse {
+    app.send_with_authorization("GET", "/auth/session", Some(&format!("Bearer {token}")))
+        .await
+}
+
+async fn logout(app: &TestApp, token: &str) -> TestResponse {
+    app.send_with_authorization("POST", "/auth/logout", Some(&format!("Bearer {token}")))
+        .await
+}
+
+fn assert_unauthenticated(response: &TestResponse) {
+    assert_eq!(response.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(response.json(), json!({ "code": "unauthenticated" }));
 }
 
 async fn resend_verification(app: &TestApp, email: &str) -> TestResponse {
@@ -86,7 +111,24 @@ async fn assert_stored_nowhere(app: &TestApp, plaintexts: &[&str]) {
     }
 }
 
-async fn get_email_verified_at(app: &TestApp) -> Option<chrono::DateTime<chrono::Utc>> {
+#[derive(Debug, PartialEq, sqlx::FromRow)]
+struct SessionTimes {
+    last_used_at: DateTime<Utc>,
+    expires_at: DateTime<Utc>,
+    revoked_at: Option<DateTime<Utc>>,
+}
+
+async fn get_session_times(app: &TestApp, token: &str) -> SessionTimes {
+    sqlx::query_as(
+        "SELECT last_used_at, expires_at, revoked_at FROM sessions WHERE token_hash = $1",
+    )
+    .bind(Sha256::digest(token.as_bytes()).to_vec())
+    .fetch_one(&app.db)
+    .await
+    .unwrap()
+}
+
+async fn get_email_verified_at(app: &TestApp) -> Option<DateTime<Utc>> {
     sqlx::query_scalar("SELECT email_verified_at FROM users")
         .fetch_one(&app.db)
         .await

@@ -34,6 +34,20 @@ impl TestApp {
         self.send(request).await
     }
 
+    pub(crate) async fn send_with_authorization(
+        &self,
+        method: &str,
+        path: &str,
+        authorization: Option<&str>,
+    ) -> TestResponse {
+        let mut builder = Request::builder().method(method).uri(path);
+        if let Some(authorization) = authorization {
+            builder = builder.header("authorization", authorization);
+        }
+        let request = builder.body(Body::empty()).unwrap();
+        self.send(request).await
+    }
+
     pub(crate) async fn post_raw(
         &self,
         path: &str,
