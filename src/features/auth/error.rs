@@ -24,6 +24,8 @@ pub(crate) enum AuthError {
     EmailNotVerified,
     #[error("login is locked for this email")]
     LoginLocked,
+    #[error("the request has no valid session")]
+    Unauthenticated,
     #[error(transparent)]
     Database(#[from] sqlx::Error),
     #[error(transparent)]
@@ -42,6 +44,7 @@ impl From<AuthError> for AppError {
             AuthError::InvalidCredentials => AppError::Unauthorized("invalid_credentials"),
             AuthError::EmailNotVerified => AppError::Forbidden("email_not_verified"),
             AuthError::LoginLocked => AppError::TooManyRequests("login_locked"),
+            AuthError::Unauthenticated => AppError::Unauthorized("unauthenticated"),
             AuthError::Database(_)
             | AuthError::PasswordHash(_)
             | AuthError::Template(_)
