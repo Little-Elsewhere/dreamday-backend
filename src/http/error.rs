@@ -14,6 +14,12 @@ pub(crate) enum AppError {
     NotFound,
     #[error("bad request: {0}")]
     BadRequest(&'static str),
+    #[error("unauthorized: {0}")]
+    Unauthorized(&'static str),
+    #[error("forbidden: {0}")]
+    Forbidden(&'static str),
+    #[error("too many requests: {0}")]
+    TooManyRequests(&'static str),
     #[error("request body could not be read")]
     InvalidBody,
     #[error("request body is too large")]
@@ -55,6 +61,9 @@ impl IntoResponse for AppError {
         let (status, code, fields) = match self {
             AppError::NotFound => (StatusCode::NOT_FOUND, "not_found", None),
             AppError::BadRequest(code) => (StatusCode::BAD_REQUEST, code, None),
+            AppError::Unauthorized(code) => (StatusCode::UNAUTHORIZED, code, None),
+            AppError::Forbidden(code) => (StatusCode::FORBIDDEN, code, None),
+            AppError::TooManyRequests(code) => (StatusCode::TOO_MANY_REQUESTS, code, None),
             AppError::InvalidBody => (StatusCode::BAD_REQUEST, "invalid_body", None),
             AppError::PayloadTooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", None),
             AppError::RequestTimeout => (StatusCode::REQUEST_TIMEOUT, "request_timeout", None),

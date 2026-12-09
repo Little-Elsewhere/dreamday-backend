@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO login_throttles AS t (email_hmac, failed_count, locked_until, updated_at)\n         VALUES ($1, 1, NULL, $2)\n         ON CONFLICT (email_hmac) DO UPDATE SET\n             failed_count = CASE WHEN t.locked_until <= $2 THEN 1 ELSE t.failed_count + 1 END,\n             locked_until = CASE\n                 WHEN (CASE WHEN t.locked_until <= $2 THEN 1 ELSE t.failed_count + 1 END) >= $3\n                 THEN $4::timestamptz\n             END,\n             updated_at = $2\n         WHERE t.locked_until IS NULL OR t.locked_until <= $2\n         RETURNING failed_count",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "failed_count",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "login_throttles",
+            "name": "failed_count"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Timestamptz",
+        "Int4",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c7cdce0341be0540cdbbd94e250632dcc660f4efcd6792f1d1c918d9f1bba6f4"
+}

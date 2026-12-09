@@ -18,6 +18,12 @@ pub(crate) enum AuthError {
     TokenInvalid,
     #[error("the email token has expired")]
     TokenExpired,
+    #[error("the email or password is wrong")]
+    InvalidCredentials,
+    #[error("the email has not been verified")]
+    EmailNotVerified,
+    #[error("login is locked for this email")]
+    LoginLocked,
     #[error(transparent)]
     Database(#[from] sqlx::Error),
     #[error(transparent)]
@@ -33,6 +39,9 @@ impl From<AuthError> for AppError {
         match error {
             AuthError::TokenInvalid => AppError::BadRequest("token_invalid"),
             AuthError::TokenExpired => AppError::BadRequest("token_expired"),
+            AuthError::InvalidCredentials => AppError::Unauthorized("invalid_credentials"),
+            AuthError::EmailNotVerified => AppError::Forbidden("email_not_verified"),
+            AuthError::LoginLocked => AppError::TooManyRequests("login_locked"),
             AuthError::Database(_)
             | AuthError::PasswordHash(_)
             | AuthError::Template(_)
