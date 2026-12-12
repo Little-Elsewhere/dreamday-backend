@@ -6,13 +6,15 @@ use chrono::{DateTime, TimeZone, Utc};
 use dreamday_backend::app::{AppState, build_router};
 use dreamday_backend::config::Config;
 use dreamday_backend::infra::clock::FakeClock;
+use dreamday_backend::infra::cpu_limiter::CpuLimiter;
 use dreamday_backend::infra::mailer::{Email, FakeMailer};
 use dreamday_backend::shared::crypto::SecretKey;
 use secrecy::SecretString;
 use sqlx::PgPool;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio_util::task::TaskTracker;
 
-use super::constants::{APP_URL, ENCRYPTION_KEY, HMAC_KEY};
+use super::constants::{APP_URL, CPU_SLOTS, CPU_WAIT, ENCRYPTION_KEY, HMAC_KEY};
 
 pub(crate) struct TestApp {
     pub(crate) router: Router,
@@ -20,6 +22,7 @@ pub(crate) struct TestApp {
     pub(crate) mailer: Arc<FakeMailer>,
     pub(crate) db: PgPool,
     background_tasks: TaskTracker,
+    cpu_slots: Arc<Semaphore>,
 }
 
 pub(crate) fn get_start_time() -> DateTime<Utc> {
@@ -30,6 +33,7 @@ pub(crate) fn build_test_app(db: PgPool) -> TestApp {
     let clock = Arc::new(FakeClock::new(get_start_time()));
     let mailer = Arc::new(FakeMailer::default());
     let background_tasks = TaskTracker::new();
+    let cpu_slots = Arc::new(Semaphore::new(CPU_SLOTS));
     let state = AppState {
         config: Arc::new(Config {
             port: 0,
@@ -44,6 +48,7 @@ pub(crate) fn build_test_app(db: PgPool) -> TestApp {
         db: db.clone(),
         mailer: mailer.clone(),
         background_tasks: background_tasks.clone(),
+        cpu_limiter: CpuLimiter::new(cpu_slots.clone(), CPU_WAIT),
     };
 
     TestApp {
@@ -52,10 +57,19 @@ pub(crate) fn build_test_app(db: PgPool) -> TestApp {
         mailer,
         db,
         background_tasks,
+        cpu_slots,
     }
 }
 
 impl TestApp {
+    pub(crate) async fn occupy_every_cpu_slot(&self) -> OwnedSemaphorePermit {
+        self.cpu_slots
+            .clone()
+            .acquire_many_owned(CPU_SLOTS as u32)
+            .await
+            .unwrap()
+    }
+
     pub(crate) async fn wait_for_emails(&self, count: usize) -> Vec<Email> {
         for _ in 0..100 {
             let sent = self.mailer.sent();
