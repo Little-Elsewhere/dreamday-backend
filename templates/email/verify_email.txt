@@ -1,11 +1,11 @@
 {% if vi -%}
-Mở link dưới đây để xác thực email Dreamday của bạn. Link có hiệu lực trong 15 phút.
+Mở link dưới đây để xác thực email Dreamday của bạn. Link có hiệu lực trong {{ lifetime_minutes }} phút.
 
 {{ link }}
 
 Nếu bạn không đăng ký Dreamday, hãy bỏ qua email này.
 {%- else -%}
-Open the link below to verify your Dreamday email. The link expires in 15 minutes.
+Open the link below to verify your Dreamday email. The link expires in {{ lifetime_minutes }} minutes.
 
 {{ link }}
 

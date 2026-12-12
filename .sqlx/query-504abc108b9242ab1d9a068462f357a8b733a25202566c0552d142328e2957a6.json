@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE users SET\n             password_hash = $2,\n             email_verified_at = COALESCE(email_verified_at, $3),\n             updated_at = $3\n         WHERE id = $1\n         RETURNING email_hmac",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email_hmac",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "email_hmac"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "504abc108b9242ab1d9a068462f357a8b733a25202566c0552d142328e2957a6"
+}

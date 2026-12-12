@@ -12,4 +12,6 @@ pub(crate) fn router() -> Router<AppState> {
         .route("/verify-email", post(handlers::verify_email))
         .route("/resend-verification", post(handlers::resend_verification))
         .route("/session", get(handlers::session))
+        .route("/forgot-password", post(handlers::forgot_password))
+        .route("/reset-password", post(handlers::reset_password))
 }
