@@ -33,7 +33,16 @@ pub(crate) async fn login(state: &AppState, credentials: Credentials) -> Result<
     };
 
     let password_hash = user.as_ref().map(|user| user.password_hash.clone());
-    let password_matches = verify_password(password, password_hash).await?;
+    let password_matches = match verify_password(&state.cpu_limiter, password, password_hash).await
+    {
+        Err(AuthError::ServerBusy) => {
+            let mut conn = state.db.acquire().await?;
+            login_throttles::release_login_attempt(&mut conn, &email_hmac, now, LOGIN_MAX_FAILURES)
+                .await?;
+            return Err(AuthError::ServerBusy);
+        }
+        result => result?,
+    };
     let Some(user) = user.filter(|_| password_matches) else {
         return Err(failed_attempt(ticket));
     };

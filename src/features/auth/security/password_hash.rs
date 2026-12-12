@@ -5,6 +5,7 @@ use argon2::password_hash::{Error as PasswordHashError, PasswordHasher, Password
 
 use crate::features::auth::error::AuthError;
 use crate::features::auth::model::Password;
+use crate::infra::cpu_limiter::CpuLimiter;
 
 static DUMMY_PASSWORD_HASH: LazyLock<String> = LazyLock::new(|| {
     Argon2::default()
@@ -13,39 +14,54 @@ static DUMMY_PASSWORD_HASH: LazyLock<String> = LazyLock::new(|| {
         .to_string()
 });
 
-pub(crate) async fn hash_password(password: Password) -> Result<String, AuthError> {
-    let hash = tokio::task::spawn_blocking(move || {
-        Argon2::default()
-            .hash_password(password.as_str().as_bytes())
-            .map(|hash| hash.to_string())
-    })
-    .await??;
+pub(crate) async fn hash_password(
+    limiter: &CpuLimiter,
+    password: Password,
+) -> Result<String, AuthError> {
+    let hash = limiter
+        .run(move || {
+            Argon2::default()
+                .hash_password(password.as_str().as_bytes())
+                .map(|hash| hash.to_string())
+        })
+        .await??;
     Ok(hash)
 }
 
 pub(crate) async fn verify_password(
+    limiter: &CpuLimiter,
     password: String,
     hash: Option<String>,
 ) -> Result<bool, AuthError> {
-    let matches = tokio::task::spawn_blocking(move || {
-        let has_account = hash.is_some();
-        let hash = hash.unwrap_or_else(|| DUMMY_PASSWORD_HASH.clone());
-        match Argon2::default().verify_password(password.as_bytes(), hash.as_str()) {
-            Ok(()) => Ok(has_account),
-            Err(PasswordHashError::PasswordInvalid) => Ok(false),
-            Err(error) => Err(error),
-        }
-    })
-    .await??;
+    let matches = limiter
+        .run(move || {
+            let has_account = hash.is_some();
+            let hash = hash.unwrap_or_else(|| DUMMY_PASSWORD_HASH.clone());
+            match Argon2::default().verify_password(password.as_bytes(), hash.as_str()) {
+                Ok(()) => Ok(has_account),
+                Err(PasswordHashError::PasswordInvalid) => Ok(false),
+                Err(error) => Err(error),
+            }
+        })
+        .await??;
     Ok(matches)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use tokio::sync::Semaphore;
+
     use super::*;
 
+    fn limiter() -> CpuLimiter {
+        CpuLimiter::new(Arc::new(Semaphore::new(1)), Duration::from_secs(5))
+    }
+
     async fn hash(password: &str) -> String {
-        hash_password(Password::parse(password).unwrap())
+        hash_password(&limiter(), Password::parse(password).unwrap())
             .await
             .unwrap()
     }
@@ -54,7 +70,7 @@ mod tests {
     async fn the_right_password_matches_its_hash() {
         let hash = hash("Dalat@2026").await;
 
-        let matches = verify_password("Dalat@2026".to_string(), Some(hash)).await;
+        let matches = verify_password(&limiter(), "Dalat@2026".to_string(), Some(hash)).await;
 
         assert!(matches.unwrap());
     }
@@ -63,14 +79,15 @@ mod tests {
     async fn a_wrong_password_does_not_match() {
         let hash = hash("Dalat@2026").await;
 
-        let matches = verify_password("Wrong@2026".to_string(), Some(hash)).await;
+        let matches = verify_password(&limiter(), "Wrong@2026".to_string(), Some(hash)).await;
 
         assert!(!matches.unwrap());
     }
 
     #[tokio::test]
     async fn no_password_matches_a_missing_account() {
-        let matches = verify_password("dreamday-dummy-password".to_string(), None).await;
+        let matches =
+            verify_password(&limiter(), "dreamday-dummy-password".to_string(), None).await;
 
         assert!(!matches.unwrap());
     }

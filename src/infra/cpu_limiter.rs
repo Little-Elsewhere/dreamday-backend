@@ -26,7 +26,17 @@ impl CpuLimiter {
         F: FnOnce() -> T + Send + 'static,
         T: Send + 'static,
     {
-        Ok(tokio::task::spawn_blocking(task).await?)
+        let permit = tokio::time::timeout(self.max_wait, self.semaphore.clone().acquire_owned())
+            .await
+            .map_err(|_| CpuLimitError::Busy)?
+            .expect("the CPU semaphore is never closed");
+        let result = tokio::task::spawn_blocking(move || {
+            let result = task();
+            drop(permit);
+            result
+        })
+        .await?;
+        Ok(result)
     }
 }
 

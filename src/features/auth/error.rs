@@ -1,4 +1,5 @@
 use crate::http::error::AppError;
+use crate::infra::cpu_limiter::CpuLimitError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr)]
 #[strum(serialize_all = "snake_case")]
@@ -26,6 +27,8 @@ pub(crate) enum AuthError {
     LoginLocked,
     #[error("the request has no valid session")]
     Unauthenticated,
+    #[error("no CPU slot became free in time")]
+    ServerBusy,
     #[error(transparent)]
     Database(#[from] sqlx::Error),
     #[error(transparent)]
@@ -34,6 +37,15 @@ pub(crate) enum AuthError {
     Template(#[from] askama::Error),
     #[error(transparent)]
     Join(#[from] tokio::task::JoinError),
+}
+
+impl From<CpuLimitError> for AuthError {
+    fn from(error: CpuLimitError) -> AuthError {
+        match error {
+            CpuLimitError::Busy => AuthError::ServerBusy,
+            CpuLimitError::Join(error) => AuthError::Join(error),
+        }
+    }
 }
 
 impl From<AuthError> for AppError {
@@ -45,6 +57,7 @@ impl From<AuthError> for AppError {
             AuthError::EmailNotVerified => AppError::Forbidden("email_not_verified"),
             AuthError::LoginLocked => AppError::TooManyRequests("login_locked"),
             AuthError::Unauthenticated => AppError::Unauthorized("unauthenticated"),
+            AuthError::ServerBusy => AppError::ServerBusy,
             AuthError::Database(_)
             | AuthError::PasswordHash(_)
             | AuthError::Template(_)
