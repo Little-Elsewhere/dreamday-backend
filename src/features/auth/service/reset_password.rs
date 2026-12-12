@@ -10,7 +10,7 @@ pub(crate) async fn reset_password(
     password_reset: PasswordReset,
 ) -> Result<(), AuthError> {
     let PasswordReset { token, password } = password_reset;
-    let password_hash = hash_password(password).await?;
+    let password_hash = hash_password(&state.cpu_limiter, password).await?;
     let now = state.clock.now();
 
     let mut tx = state.db.begin().await?;

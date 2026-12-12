@@ -25,7 +25,7 @@ pub(crate) async fn register(
     let new_user = NewUser {
         email_ciphertext: crypto::encrypt(key, email.as_str()),
         email_hmac: crypto::hmac(&state.config.data_hmac_key, email.as_str()),
-        password_hash: hash_password(password).await?,
+        password_hash: hash_password(&state.cpu_limiter, password).await?,
         display_name_ciphertext: crypto::encrypt(key, display_name.as_str()),
         created_at: now,
     };

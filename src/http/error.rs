@@ -26,6 +26,8 @@ pub(crate) enum AppError {
     PayloadTooLarge,
     #[error("request took too long")]
     RequestTimeout,
+    #[error("no CPU slot became free in time")]
+    ServerBusy,
     #[error("validation failed")]
     Validation(FieldErrors),
     #[error("internal error: {0}")]
@@ -67,6 +69,7 @@ impl IntoResponse for AppError {
             AppError::InvalidBody => (StatusCode::BAD_REQUEST, "invalid_body", None),
             AppError::PayloadTooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", None),
             AppError::RequestTimeout => (StatusCode::REQUEST_TIMEOUT, "request_timeout", None),
+            AppError::ServerBusy => (StatusCode::SERVICE_UNAVAILABLE, "server_busy", None),
             AppError::Validation(fields) => (
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "validation_failed",

@@ -15,7 +15,7 @@ use tokio::net::TcpListener;
 use tokio::sync::Semaphore;
 use tokio_util::task::TaskTracker;
 
-use crate::app::constants::CPU_WAIT_TIMEOUT;
+use crate::app::constants::{CPU_WAIT_TIMEOUT, MAX_CPU_SLOTS};
 use crate::config::Config;
 use crate::infra::clock::SystemClock;
 use crate::infra::cpu_limiter::CpuLimiter;
@@ -33,7 +33,9 @@ pub async fn run(config: Config) -> Result<(), Box<dyn Error>> {
 
     let address = SocketAddr::from(([0, 0, 0, 0], config.port));
     let background_tasks = TaskTracker::new();
-    let cpu_slots = std::thread::available_parallelism().map_or(1, NonZero::get);
+    let cpu_slots = std::thread::available_parallelism()
+        .map_or(1, NonZero::get)
+        .min(MAX_CPU_SLOTS);
     let state = AppState {
         config: Arc::new(config),
         clock: Arc::new(SystemClock),
