@@ -3,7 +3,9 @@ use chrono::TimeDelta;
 use serde_json::json;
 use sqlx::PgPool;
 
-use super::{extract_verification_token, register_account, resend_verification, verify_email};
+use super::{
+    VERIFY_LINK_MARKER, extract_link_token, register_account, resend_verification, verify_email,
+};
 use crate::helpers;
 use crate::helpers::{APP_URL, TestApp, TestResponse};
 
@@ -38,8 +40,8 @@ async fn user_auth_s17_resending_to_an_unverified_account_sends_a_new_link(db: P
             .contains(&format!("{APP_URL}/en/verify-email?token="))
     );
     assert_ne!(
-        extract_verification_token(&emails[1]),
-        extract_verification_token(&emails[0])
+        extract_link_token(&emails[1], VERIFY_LINK_MARKER),
+        extract_link_token(&emails[0], VERIFY_LINK_MARKER)
     );
     assert_eq!(count_verification_tokens(&app).await, 2);
 }
@@ -57,7 +59,7 @@ async fn user_auth_s18_resending_within_60_seconds_sends_nothing(db: PgPool) {
     assert_generic_acceptance(&response);
     assert_eq!(app.finish_background_tasks().await.len(), 1);
     assert_eq!(count_verification_tokens(&app).await, 1);
-    let still_valid = verify_email(&app, &extract_verification_token(&first[0])).await;
+    let still_valid = verify_email(&app, &extract_link_token(&first[0], VERIFY_LINK_MARKER)).await;
     assert_eq!(still_valid.status, StatusCode::NO_CONTENT);
 }
 

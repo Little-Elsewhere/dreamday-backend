@@ -1,7 +1,9 @@
+mod forgot_password;
 mod login;
 mod logout;
 mod register;
 mod resend_verification;
+mod reset_password;
 mod schema;
 mod session;
 mod verify_email;
@@ -15,6 +17,7 @@ use sha2::{Digest, Sha256};
 use crate::helpers::{TestApp, TestResponse};
 
 const VERIFY_LINK_MARKER: &str = "/verify-email?token=";
+const RESET_LINK_MARKER: &str = "/reset-password?token=";
 
 async fn register_account(app: &TestApp, email: &str) -> TestResponse {
     app.post_json(
@@ -29,7 +32,11 @@ async fn register_verified_account(app: &TestApp, email: &str) {
     let before = app.mailer.sent().len();
     register_account(app, email).await;
     let emails = app.wait_for_emails(before + 1).await;
-    let response = verify_email(app, &extract_verification_token(&emails[before])).await;
+    let response = verify_email(
+        app,
+        &extract_link_token(&emails[before], VERIFY_LINK_MARKER),
+    )
+    .await;
     assert_eq!(response.status, StatusCode::NO_CONTENT);
 }
 
@@ -73,14 +80,28 @@ async fn verify_email(app: &TestApp, token: &str) -> TestResponse {
         .await
 }
 
-fn extract_verification_token(email: &Email) -> String {
+async fn forgot_password(app: &TestApp, email: &str) -> TestResponse {
+    app.post_json("/auth/forgot-password", "en", json!({ "email": email }))
+        .await
+}
+
+async fn reset_password(app: &TestApp, token: &str, password: &str) -> TestResponse {
+    app.post_json(
+        "/auth/reset-password",
+        "en",
+        json!({ "token": token, "password": password }),
+    )
+    .await
+}
+
+fn extract_link_token(email: &Email, marker: &str) -> String {
     let (_, rest) = email
         .body
-        .split_once(VERIFY_LINK_MARKER)
-        .expect("the email contains a verification link");
+        .split_once(marker)
+        .unwrap_or_else(|| panic!("the email contains a {marker} link"));
     rest.split_whitespace()
         .next()
-        .expect("the verification link has a token")
+        .expect("the link has a token")
         .to_string()
 }
 
