@@ -7,14 +7,18 @@ pub mod telemetry;
 
 use std::error::Error;
 use std::net::SocketAddr;
+use std::num::NonZero;
 use std::sync::Arc;
 
 use secrecy::ExposeSecret;
 use tokio::net::TcpListener;
+use tokio::sync::Semaphore;
 use tokio_util::task::TaskTracker;
 
+use crate::app::constants::CPU_WAIT_TIMEOUT;
 use crate::config::Config;
 use crate::infra::clock::SystemClock;
+use crate::infra::cpu_limiter::CpuLimiter;
 use crate::infra::db;
 use crate::infra::mailer::SmtpMailer;
 
@@ -29,12 +33,14 @@ pub async fn run(config: Config) -> Result<(), Box<dyn Error>> {
 
     let address = SocketAddr::from(([0, 0, 0, 0], config.port));
     let background_tasks = TaskTracker::new();
+    let cpu_slots = std::thread::available_parallelism().map_or(1, NonZero::get);
     let state = AppState {
         config: Arc::new(config),
         clock: Arc::new(SystemClock),
         db: pool,
         mailer: Arc::new(mailer),
         background_tasks: background_tasks.clone(),
+        cpu_limiter: CpuLimiter::new(Arc::new(Semaphore::new(cpu_slots)), CPU_WAIT_TIMEOUT),
     };
 
     let listener = TcpListener::bind(address).await?;
