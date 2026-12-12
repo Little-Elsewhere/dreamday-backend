@@ -66,6 +66,18 @@ pub(crate) async fn find_login_user_by_email_hmac(
     .await
 }
 
+pub(crate) async fn lock_user_password_hash(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+) -> Result<String, sqlx::Error> {
+    sqlx::query_scalar!(
+        "SELECT password_hash FROM users WHERE id = $1 FOR UPDATE",
+        user_id
+    )
+    .fetch_one(conn)
+    .await
+}
+
 pub(crate) async fn update_user_password_after_reset(
     conn: &mut PgConnection,
     user_id: Uuid,
