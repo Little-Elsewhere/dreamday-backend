@@ -4,8 +4,8 @@ use serde_json::json;
 use sqlx::PgPool;
 
 use super::{
-    extract_verification_token, get_email_verified_at, register_account, resend_verification,
-    verify_email,
+    VERIFY_LINK_MARKER, extract_link_token, get_email_verified_at, register_account,
+    resend_verification, verify_email,
 };
 use crate::helpers;
 use crate::helpers::{TestApp, TestResponse};
@@ -13,7 +13,7 @@ use crate::helpers::{TestApp, TestResponse};
 async fn register_and_get_token(app: &TestApp) -> String {
     register_account(app, "an@example.com").await;
     let emails = app.wait_for_emails(1).await;
-    extract_verification_token(&emails[0])
+    extract_link_token(&emails[0], VERIFY_LINK_MARKER)
 }
 
 fn assert_token_rejected(response: &TestResponse, code: &str) {
@@ -71,7 +71,7 @@ async fn user_auth_s16_an_older_link_stops_working_after_a_resend(db: PgPool) {
         .set(helpers::get_start_time() + TimeDelta::seconds(61));
     resend_verification(&app, "an@example.com").await;
     let emails = app.wait_for_emails(2).await;
-    let new_token = extract_verification_token(&emails[1]);
+    let new_token = extract_link_token(&emails[1], VERIFY_LINK_MARKER);
 
     let old_response = verify_email(&app, &old_token).await;
     assert_token_rejected(&old_response, "token_invalid");

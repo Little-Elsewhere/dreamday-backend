@@ -82,6 +82,7 @@ async fn user_auth_s1_registers_with_a_normalized_email_and_sends_verification(d
             .body
             .contains(&format!("{APP_URL}/en/verify-email?token="))
     );
+    assert!(emails[0].body.contains("expires in 15 minutes"));
 }
 
 #[sqlx::test]
@@ -314,6 +315,7 @@ async fn user_auth_s45_sends_the_verification_email_in_vietnamese(db: PgPool) {
             .body
             .contains(&format!("{APP_URL}/vi/verify-email?token="))
     );
+    assert!(emails[0].body.contains("hiệu lực trong 15 phút"));
 }
 
 #[sqlx::test]
