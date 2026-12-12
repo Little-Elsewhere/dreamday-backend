@@ -18,11 +18,8 @@ impl TryFrom<LoginRequest> for Credentials {
     type Error = FieldErrors;
 
     fn try_from(request: LoginRequest) -> Result<Credentials, FieldErrors> {
-        let email = EmailAddress::parse(&request.email).map_err(|codes| {
-            let mut errors = FieldErrors::default();
-            errors.add("email", codes);
-            errors
-        })?;
+        let email = EmailAddress::parse(&request.email)
+            .map_err(|codes| FieldErrors::single("email", codes))?;
         Ok(Credentials::new(email, &request.password))
     }
 }

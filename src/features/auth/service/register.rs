@@ -3,11 +3,9 @@ use crate::features::auth::db::users::{self, NewUser};
 use crate::features::auth::error::AuthError;
 use crate::features::auth::mail::account_exists::render_account_exists_email;
 use crate::features::auth::mail::verify_email::render_verification_email;
-use crate::features::auth::model::Registration;
+use crate::features::auth::model::{Registration, TokenPurpose};
 use crate::features::auth::security::password_hash::hash_password;
-use crate::features::auth::service::email_token::{
-    issue_verification_token, reissue_verification_token,
-};
+use crate::features::auth::service::email_token::{issue_email_token, reissue_email_token};
 use crate::infra::mailer;
 use crate::shared::crypto;
 use crate::shared::locale::Locale;
@@ -36,7 +34,7 @@ pub(crate) async fn register(
     let mut tx = state.db.begin().await?;
     let message = match users::insert_user_unless_email_exists(&mut tx, &new_user).await? {
         Some(user_id) => {
-            let token = issue_verification_token(&mut tx, user_id, now).await?;
+            let token = issue_email_token(&mut tx, user_id, TokenPurpose::VerifyEmail, now).await?;
             Some(render_verification_email(app_url, &email, &token, locale)?)
         }
         None => {
@@ -46,7 +44,9 @@ pub(crate) async fn register(
             if existing.email_verified_at.is_some() {
                 Some(render_account_exists_email(app_url, &email, locale)?)
             } else {
-                match reissue_verification_token(&mut tx, existing.id, now).await? {
+                match reissue_email_token(&mut tx, existing.id, TokenPurpose::VerifyEmail, now)
+                    .await?
+                {
                     Some(token) => {
                         Some(render_verification_email(app_url, &email, &token, locale)?)
                     }

@@ -1,5 +1,6 @@
 use askama::Template;
 
+use crate::features::auth::constants::EMAIL_TOKEN_LIFETIME;
 use crate::features::auth::error::AuthError;
 use crate::features::auth::model::EmailAddress;
 use crate::infra::mailer::Email;
@@ -10,6 +11,7 @@ use crate::shared::locale::Locale;
 struct VerifyEmailTemplate<'a> {
     vi: bool,
     link: &'a str,
+    lifetime_minutes: i64,
 }
 
 pub(crate) fn render_verification_email(
@@ -22,6 +24,7 @@ pub(crate) fn render_verification_email(
     let body = VerifyEmailTemplate {
         vi: locale == Locale::Vi,
         link: &link,
+        lifetime_minutes: EMAIL_TOKEN_LIFETIME.num_minutes(),
     }
     .render()?;
     let subject = match locale {

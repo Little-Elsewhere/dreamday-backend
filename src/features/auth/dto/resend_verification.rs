@@ -12,10 +12,6 @@ impl TryFrom<ResendVerificationRequest> for EmailAddress {
     type Error = FieldErrors;
 
     fn try_from(request: ResendVerificationRequest) -> Result<EmailAddress, FieldErrors> {
-        EmailAddress::parse(&request.email).map_err(|codes| {
-            let mut errors = FieldErrors::default();
-            errors.add("email", codes);
-            errors
-        })
+        EmailAddress::parse(&request.email).map_err(|codes| FieldErrors::single("email", codes))
     }
 }

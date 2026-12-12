@@ -66,6 +66,27 @@ pub(crate) async fn find_login_user_by_email_hmac(
     .await
 }
 
+pub(crate) async fn update_user_password_after_reset(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    password_hash: &str,
+    reset_at: DateTime<Utc>,
+) -> Result<Vec<u8>, sqlx::Error> {
+    sqlx::query_scalar!(
+        "UPDATE users SET
+             password_hash = $2,
+             email_verified_at = COALESCE(email_verified_at, $3),
+             updated_at = $3
+         WHERE id = $1
+         RETURNING email_hmac",
+        user_id,
+        password_hash,
+        reset_at
+    )
+    .fetch_one(conn)
+    .await
+}
+
 pub(crate) async fn update_user_email_verified_at(
     conn: &mut PgConnection,
     user_id: Uuid,

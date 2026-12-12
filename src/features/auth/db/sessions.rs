@@ -44,6 +44,21 @@ pub(crate) async fn update_active_session_use(
     .await
 }
 
+pub(crate) async fn revoke_user_sessions(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    revoked_at: DateTime<Utc>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE sessions SET revoked_at = $2 WHERE user_id = $1 AND revoked_at IS NULL",
+        user_id,
+        revoked_at
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
 pub(crate) async fn revoke_session(
     conn: &mut PgConnection,
     session_id: Uuid,
