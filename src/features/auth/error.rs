@@ -58,10 +58,10 @@ impl From<AuthError> for AppError {
             AuthError::LoginLocked => AppError::TooManyRequests("login_locked"),
             AuthError::Unauthenticated => AppError::Unauthorized("unauthenticated"),
             AuthError::ServerBusy => AppError::ServerBusy,
-            AuthError::Database(_)
-            | AuthError::PasswordHash(_)
-            | AuthError::Template(_)
-            | AuthError::Join(_) => AppError::Internal(Box::new(error)),
+            AuthError::Database(error) => AppError::from(error),
+            AuthError::PasswordHash(_) | AuthError::Template(_) | AuthError::Join(_) => {
+                AppError::Internal(Box::new(error))
+            }
         }
     }
 }
@@ -104,7 +104,7 @@ mod tests {
 
     #[test]
     fn a_database_error_becomes_internal_error() {
-        let error = AuthError::Database(sqlx::Error::PoolTimedOut);
+        let error = AuthError::Database(sqlx::Error::RowNotFound);
 
         let response = AppError::from(error).into_response();
 
