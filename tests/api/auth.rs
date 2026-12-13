@@ -4,6 +4,7 @@ mod logout;
 mod register;
 mod resend_verification;
 mod reset_password;
+mod response_timing;
 mod schema;
 mod server_busy;
 mod session;

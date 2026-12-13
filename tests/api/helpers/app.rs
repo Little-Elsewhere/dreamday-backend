@@ -81,6 +81,10 @@ impl TestApp {
         panic!("expected {count} emails, got {}", self.mailer.sent().len());
     }
 
+    pub(crate) fn count_background_tasks(&self) -> usize {
+        self.background_tasks.len()
+    }
+
     pub(crate) async fn finish_background_tasks(&self) -> Vec<Email> {
         self.background_tasks.close();
         self.background_tasks.wait().await;
