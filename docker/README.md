@@ -20,6 +20,7 @@ cp docker/dev/.env.example docker/dev/.env
 | Key | Notes |
 | --- | --- |
 | `APP_PORT` | Defaults to `8000` |
+| `RUST_LOG` | Log filter in `tracing` `EnvFilter` syntax, e.g. `info` or `info,tower_http=debug`. Defaults to `info` when unset or invalid |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Only in `docker/dev/.env`; create the dev database. Keep them in sync with `DATABASE_URL` in `.env` and `docker/dev/.env` |
 | `DATABASE_URL` | Connection string the app and `cargo test` use |
 | `APP_URL` | Public URL of the frontend, used for links in emails |
