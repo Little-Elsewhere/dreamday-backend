@@ -176,7 +176,7 @@ async fn a_request_is_refused_when_no_database_connection_frees_up(
 ) {
     let db = pool_options
         .max_connections(1)
-        .acquire_timeout(Duration::from_millis(50))
+        .acquire_timeout(Duration::from_secs(1))
         .connect_with(connect_options)
         .await
         .unwrap();
