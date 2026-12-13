@@ -18,13 +18,12 @@ pub(crate) async fn login(state: &AppState, credentials: Credentials) -> Result<
     let now = state.clock.now();
     let email_hmac = crypto::hmac(&state.config.data_hmac_key, email.as_str());
 
-    let (attempt, user) = {
+    let attempt = LoginAttempt::reserve(state, email_hmac, now)
+        .await?
+        .ok_or(AuthError::LoginLocked)?;
+    let user = {
         let mut conn = state.db.acquire().await?;
-        let attempt = LoginAttempt::reserve(state, &mut conn, email_hmac, now)
-            .await?
-            .ok_or(AuthError::LoginLocked)?;
-        let user = users::find_login_user_by_email_hmac(&mut conn, &attempt.email_hmac).await?;
-        (attempt, user)
+        users::find_login_user_by_email_hmac(&mut conn, &attempt.email_hmac).await?
     };
 
     let password_hash = user.as_ref().map(|user| user.password_hash.clone());
@@ -57,26 +56,32 @@ struct LoginAttempt {
 impl LoginAttempt {
     async fn reserve(
         state: &AppState,
-        conn: &mut PgConnection,
         email_hmac: Vec<u8>,
         now: DateTime<Utc>,
-    ) -> Result<Option<LoginAttempt>, sqlx::Error> {
-        let ticket = login_throttles::reserve_login_attempt(
-            conn,
-            &email_hmac,
-            now,
-            LOGIN_MAX_FAILURES,
-            now + LOGIN_LOCK_DURATION,
-        )
-        .await?;
-        Ok(ticket.map(|ticket| LoginAttempt {
-            db: state.db.clone(),
-            background_tasks: state.background_tasks.clone(),
-            email_hmac,
-            ticket,
-            now,
-            settled: false,
-        }))
+    ) -> Result<Option<LoginAttempt>, AuthError> {
+        let db = state.db.clone();
+        let background_tasks = state.background_tasks.clone();
+        let reservation = state.background_tasks.spawn(async move {
+            let mut conn = db.acquire().await?;
+            let ticket = login_throttles::reserve_login_attempt(
+                &mut conn,
+                &email_hmac,
+                now,
+                LOGIN_MAX_FAILURES,
+                now + LOGIN_LOCK_DURATION,
+            )
+            .await?;
+            drop(conn);
+            Ok::<_, sqlx::Error>(ticket.map(|ticket| LoginAttempt {
+                db,
+                background_tasks,
+                email_hmac,
+                ticket,
+                now,
+                settled: false,
+            }))
+        });
+        Ok(reservation.await??)
     }
 
     fn count(mut self) -> AuthError {
