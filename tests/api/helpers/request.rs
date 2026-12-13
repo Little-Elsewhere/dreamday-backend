@@ -40,8 +40,19 @@ impl TestApp {
         authorization: &str,
         body: Value,
     ) -> TestResponse {
+        self.send_json_with_authorization("POST", path, authorization, body)
+            .await
+    }
+
+    pub(crate) async fn send_json_with_authorization(
+        &self,
+        method: &str,
+        path: &str,
+        authorization: &str,
+        body: Value,
+    ) -> TestResponse {
         let request = Request::builder()
-            .method("POST")
+            .method(method)
             .uri(path)
             .header("content-type", "application/json")
             .header("authorization", authorization)
