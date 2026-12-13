@@ -1,7 +1,9 @@
 use serde::Deserialize;
 
+use crate::features::auth::error::AuthFieldError;
 use crate::features::auth::model::{
     Credentials, DisplayName, EmailAddress, Password, PasswordChange, PasswordReset, Registration,
+    normalize_entered_password,
 };
 use crate::http::error::AppError;
 use crate::http::validation::FieldErrors;
@@ -88,12 +90,24 @@ impl TryFrom<ChangePasswordRequest> for PasswordChange {
     type Error = FieldErrors;
 
     fn try_from(request: ChangePasswordRequest) -> Result<PasswordChange, FieldErrors> {
-        let new_password = Password::parse(&request.new_password)
-            .map_err(|codes| FieldErrors::single("new_password", codes))?;
-        Ok(PasswordChange {
-            current_password: request.current_password,
-            new_password,
-        })
+        let current_password = normalize_entered_password(&request.current_password);
+        let new_password = Password::parse(&request.new_password);
+        match (current_password, new_password) {
+            (Some(current_password), Ok(new_password)) => Ok(PasswordChange {
+                current_password,
+                new_password,
+            }),
+            (current_password, new_password) => {
+                let mut errors = FieldErrors::default();
+                if current_password.is_none() {
+                    errors.add("current_password", [AuthFieldError::PasswordIncorrect]);
+                }
+                if let Err(codes) = new_password {
+                    errors.add("new_password", codes);
+                }
+                Err(errors)
+            }
+        }
     }
 }
 
@@ -158,5 +172,20 @@ mod tests {
         assert_eq!(registration.email.as_str(), "an@example.com");
         assert_eq!(registration.password.as_str(), "Dalat@2026");
         assert_eq!(registration.display_name.as_str(), "An");
+    }
+
+    #[test]
+    fn an_overlong_current_password_is_incorrect_without_hashing() {
+        let request = ChangePasswordRequest {
+            current_password: "a".repeat(129),
+            new_password: "Moi@2026dalat".to_string(),
+        };
+
+        let errors = PasswordChange::try_from(request).unwrap_err();
+
+        assert_eq!(
+            serde_json::to_value(errors).unwrap(),
+            serde_json::json!({ "current_password": ["password_incorrect"] })
+        );
     }
 }

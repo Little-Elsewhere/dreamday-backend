@@ -7,7 +7,7 @@ mod password_reset;
 mod registration;
 mod token_purpose;
 
-pub(crate) use credentials::Credentials;
+pub(crate) use credentials::{Credentials, normalize_entered_password};
 pub(crate) use display_name::DisplayName;
 pub(crate) use email_address::EmailAddress;
 pub(crate) use password::Password;

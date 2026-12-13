@@ -6,6 +6,14 @@ use crate::features::auth::constants::{MAX_LOGIN_PASSWORD_BYTES, PASSWORD_LENGTH
 use crate::features::auth::error::AuthError;
 use crate::features::auth::model::EmailAddress;
 
+pub(crate) fn normalize_entered_password(password: &str) -> Option<String> {
+    if password.len() > MAX_LOGIN_PASSWORD_BYTES {
+        return None;
+    }
+    let password: String = password.nfc().collect();
+    (password.chars().count() <= *PASSWORD_LENGTH.end()).then_some(password)
+}
+
 pub(crate) struct Credentials {
     pub(crate) email: EmailAddress,
     pub(crate) password: String,
@@ -22,13 +30,7 @@ impl fmt::Debug for Credentials {
 
 impl Credentials {
     pub(crate) fn new(email: EmailAddress, password: &str) -> Result<Credentials, AuthError> {
-        if password.len() > MAX_LOGIN_PASSWORD_BYTES {
-            return Err(AuthError::InvalidCredentials);
-        }
-        let password: String = password.nfc().collect();
-        if password.chars().count() > *PASSWORD_LENGTH.end() {
-            return Err(AuthError::InvalidCredentials);
-        }
+        let password = normalize_entered_password(password).ok_or(AuthError::InvalidCredentials)?;
         Ok(Credentials { email, password })
     }
 }
