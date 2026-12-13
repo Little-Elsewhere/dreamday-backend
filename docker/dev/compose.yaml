@@ -24,6 +24,33 @@ services:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
 
+  backend-rustfs:
+    image: rustfs/rustfs:1.0.4
+    env_file:
+      - .env
+    environment:
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_VOLUMES: /data/rustfs0
+      RUSTFS_UNSAFE_BYPASS_DISK_CHECK: "true"
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - backend_rustfs_data:/data
+
+  backend-storage-init:
+    image: amazon/aws-cli:2.43.7
+    env_file:
+      - .env
+    entrypoint: ["sh", "/init-buckets.sh"]
+    volumes:
+      - ./init-buckets.sh:/init-buckets.sh:ro
+    depends_on:
+      - backend-rustfs
+    restart: on-failure
+
   backend:
     image: dreamday-backend:dev
     build:
@@ -40,7 +67,10 @@ services:
         condition: service_healthy
       backend-mailpit:
         condition: service_started
+      backend-storage-init:
+        condition: service_completed_successfully
     init: true
 
 volumes:
   backend_postgres18_data:
+  backend_rustfs_data:
