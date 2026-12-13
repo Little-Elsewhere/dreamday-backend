@@ -1,6 +1,7 @@
 use crate::http::error::AppError;
 use crate::http::validation::FieldErrors;
 use crate::infra::cpu_limiter::CpuLimitError;
+use crate::shared::crypto::CryptoError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr)]
 #[strum(serialize_all = "snake_case")]
@@ -40,6 +41,8 @@ pub(crate) enum AuthError {
     Template(#[from] askama::Error),
     #[error(transparent)]
     Join(#[from] tokio::task::JoinError),
+    #[error(transparent)]
+    Crypto(#[from] CryptoError),
 }
 
 impl From<CpuLimitError> for AuthError {
@@ -66,9 +69,10 @@ impl From<AuthError> for AppError {
             AuthError::Unauthenticated => AppError::Unauthorized("unauthenticated"),
             AuthError::ServerBusy => AppError::ServerBusy,
             AuthError::Database(error) => AppError::from(error),
-            AuthError::PasswordHash(_) | AuthError::Template(_) | AuthError::Join(_) => {
-                AppError::Internal(Box::new(error))
-            }
+            AuthError::PasswordHash(_)
+            | AuthError::Template(_)
+            | AuthError::Join(_)
+            | AuthError::Crypto(_) => AppError::Internal(Box::new(error)),
         }
     }
 }

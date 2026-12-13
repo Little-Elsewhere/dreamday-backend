@@ -6,6 +6,6 @@ mod key;
 mod test_keys;
 
 pub(crate) use self::hmac::hmac;
-pub(crate) use cipher::encrypt;
+pub(crate) use cipher::{decrypt, encrypt};
 pub(crate) use error::CryptoError;
 pub use key::SecretKey;

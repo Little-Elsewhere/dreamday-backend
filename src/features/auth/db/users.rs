@@ -15,6 +15,14 @@ pub(crate) struct RegisteredUser {
     pub(crate) email_verified_at: Option<DateTime<Utc>>,
 }
 
+pub(crate) struct AccountRow {
+    pub(crate) id: Uuid,
+    pub(crate) email_ciphertext: Vec<u8>,
+    pub(crate) display_name_ciphertext: Vec<u8>,
+    pub(crate) avatar_key: Option<String>,
+    pub(crate) created_at: DateTime<Utc>,
+}
+
 pub(crate) struct LoginUser {
     pub(crate) id: Uuid,
     pub(crate) password_hash: String,
@@ -123,6 +131,38 @@ pub(crate) async fn update_user_password(
     .execute(conn)
     .await?;
     Ok(())
+}
+
+pub(crate) async fn get_account(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+) -> Result<AccountRow, sqlx::Error> {
+    sqlx::query_as!(
+        AccountRow,
+        "SELECT id, email_ciphertext, display_name_ciphertext, avatar_key, created_at
+         FROM users WHERE id = $1",
+        user_id
+    )
+    .fetch_one(conn)
+    .await
+}
+
+pub(crate) async fn update_user_display_name(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    display_name_ciphertext: &[u8],
+    updated_at: DateTime<Utc>,
+) -> Result<AccountRow, sqlx::Error> {
+    sqlx::query_as!(
+        AccountRow,
+        "UPDATE users SET display_name_ciphertext = $2, updated_at = $3 WHERE id = $1
+         RETURNING id, email_ciphertext, display_name_ciphertext, avatar_key, created_at",
+        user_id,
+        display_name_ciphertext,
+        updated_at
+    )
+    .fetch_one(conn)
+    .await
 }
 
 pub(crate) async fn update_user_email_verified_at(
