@@ -21,6 +21,7 @@ pub(crate) async fn register(
         email,
         password,
         display_name,
+        next,
     } = registration;
     let key = &state.config.data_encryption_key;
     let now = state.clock.now();
@@ -37,7 +38,13 @@ pub(crate) async fn register(
     let message = match users::insert_user_unless_email_exists(&mut tx, &new_user).await? {
         Some(user_id) => {
             let token = issue_email_token(&mut tx, user_id, TokenPurpose::VerifyEmail, now).await?;
-            Some(render_verification_email(app_url, &email, &token, locale)?)
+            Some(render_verification_email(
+                app_url,
+                &email,
+                &token,
+                next.as_ref(),
+                locale,
+            )?)
         }
         None => {
             let existing = users::lock_user_by_email_hmac(&mut tx, &new_user.email_hmac)
@@ -61,9 +68,13 @@ pub(crate) async fn register(
                 match reissue_email_token(&mut tx, existing.id, TokenPurpose::VerifyEmail, now)
                     .await?
                 {
-                    Some(token) => {
-                        Some(render_verification_email(app_url, &email, &token, locale)?)
-                    }
+                    Some(token) => Some(render_verification_email(
+                        app_url,
+                        &email,
+                        &token,
+                        next.as_ref(),
+                        locale,
+                    )?),
                     None => None,
                 }
             }
