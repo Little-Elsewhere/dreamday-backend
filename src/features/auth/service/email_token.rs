@@ -93,6 +93,21 @@ pub(super) fn spawn_token_email(
     });
 }
 
+pub(super) async fn check_email_token(
+    conn: &mut PgConnection,
+    token: &str,
+    purpose: TokenPurpose,
+    now: DateTime<Utc>,
+) -> Result<(), AuthError> {
+    let expires_at = email_tokens::find_open_email_token_expiry(conn, &hash_token(token), purpose)
+        .await?
+        .ok_or(AuthError::TokenInvalid)?;
+    if expires_at <= now {
+        return Err(AuthError::TokenExpired);
+    }
+    Ok(())
+}
+
 pub(super) async fn redeem_email_token(
     conn: &mut PgConnection,
     token: &str,
