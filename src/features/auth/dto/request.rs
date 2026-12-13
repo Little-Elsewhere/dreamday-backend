@@ -1,6 +1,8 @@
 use serde::Deserialize;
 
-use crate::features::auth::model::{DisplayName, EmailAddress, Password, Registration};
+use crate::features::auth::model::{
+    Credentials, DisplayName, EmailAddress, Password, PasswordReset, Registration,
+};
 use crate::http::validation::FieldErrors;
 
 #[derive(Deserialize)]
@@ -38,6 +40,59 @@ impl TryFrom<RegisterRequest> for Registration {
                 Err(errors)
             }
         }
+    }
+}
+
+#[derive(Deserialize)]
+pub(crate) struct VerifyEmailRequest {
+    pub(crate) token: String,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct EmailRequest {
+    pub(crate) email: String,
+}
+
+impl TryFrom<EmailRequest> for EmailAddress {
+    type Error = FieldErrors;
+
+    fn try_from(request: EmailRequest) -> Result<EmailAddress, FieldErrors> {
+        EmailAddress::parse(&request.email).map_err(|codes| FieldErrors::single("email", codes))
+    }
+}
+
+#[derive(Deserialize)]
+pub(crate) struct LoginRequest {
+    pub(crate) email: String,
+    pub(crate) password: String,
+}
+
+impl TryFrom<LoginRequest> for Credentials {
+    type Error = FieldErrors;
+
+    fn try_from(request: LoginRequest) -> Result<Credentials, FieldErrors> {
+        let email = EmailAddress::parse(&request.email)
+            .map_err(|codes| FieldErrors::single("email", codes))?;
+        Ok(Credentials::new(email, &request.password))
+    }
+}
+
+#[derive(Deserialize)]
+pub(crate) struct ResetPasswordRequest {
+    pub(crate) token: String,
+    pub(crate) password: String,
+}
+
+impl TryFrom<ResetPasswordRequest> for PasswordReset {
+    type Error = FieldErrors;
+
+    fn try_from(request: ResetPasswordRequest) -> Result<PasswordReset, FieldErrors> {
+        let password = Password::parse(&request.password)
+            .map_err(|codes| FieldErrors::single("password", codes))?;
+        Ok(PasswordReset {
+            token: request.token,
+            password,
+        })
     }
 }
 
