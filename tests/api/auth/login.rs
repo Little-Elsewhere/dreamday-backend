@@ -188,6 +188,7 @@ async fn user_auth_s22_the_right_password_on_an_unverified_account_is_not_a_fail
     fail_login(&app, "an@example.com", 4).await;
 
     let first = login(&app, "an@example.com", PASSWORD).await;
+    app.finish_background_tasks().await;
     let second = login(&app, "an@example.com", PASSWORD).await;
 
     for response in [first, second] {

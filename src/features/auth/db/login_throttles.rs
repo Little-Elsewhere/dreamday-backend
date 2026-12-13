@@ -32,18 +32,19 @@ pub(crate) async fn reserve_login_attempt(
 pub(crate) async fn release_login_attempt(
     conn: &mut PgConnection,
     email_hmac: &[u8],
-    _ticket: i32,
+    ticket: i32,
     released_at: DateTime<Utc>,
     max_attempts: i32,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
         "UPDATE login_throttles SET
              failed_count = GREATEST(failed_count - 1, 0),
-             locked_until = CASE WHEN failed_count - 1 >= $3 THEN locked_until END,
+             locked_until = CASE WHEN $3::int < $4::int THEN locked_until END,
              updated_at = $2
          WHERE email_hmac = $1",
         email_hmac,
         released_at,
+        ticket,
         max_attempts
     )
     .execute(conn)
