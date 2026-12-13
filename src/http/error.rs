@@ -40,6 +40,12 @@ impl From<FieldErrors> for AppError {
     }
 }
 
+impl From<sqlx::Error> for AppError {
+    fn from(error: sqlx::Error) -> AppError {
+        AppError::Internal(Box::new(error))
+    }
+}
+
 impl From<JsonRejection> for AppError {
     fn from(rejection: JsonRejection) -> AppError {
         tracing::debug!(%rejection, "request body could not be read");
@@ -83,5 +89,17 @@ impl IntoResponse for AppError {
         };
 
         (status, Json(ErrorBody { code, fields })).into_response()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pool_timeout_becomes_server_busy() {
+        let response = AppError::from(sqlx::Error::PoolTimedOut).into_response();
+
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
     }
 }
