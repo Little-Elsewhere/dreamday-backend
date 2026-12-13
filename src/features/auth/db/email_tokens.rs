@@ -73,6 +73,21 @@ pub(crate) async fn find_latest_email_token_created_at(
     .await
 }
 
+pub(crate) async fn find_open_email_token_expiry(
+    conn: &mut PgConnection,
+    token_hash: &[u8],
+    purpose: TokenPurpose,
+) -> Result<Option<DateTime<Utc>>, sqlx::Error> {
+    sqlx::query_scalar!(
+        "SELECT expires_at FROM email_tokens
+         WHERE token_hash = $1 AND purpose = $2 AND consumed_at IS NULL AND revoked_at IS NULL",
+        token_hash,
+        purpose.as_str()
+    )
+    .fetch_optional(conn)
+    .await
+}
+
 pub(crate) async fn lock_email_token_by_hash(
     conn: &mut PgConnection,
     token_hash: &[u8],
