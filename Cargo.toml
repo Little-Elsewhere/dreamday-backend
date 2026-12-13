@@ -18,6 +18,7 @@ aes-gcm = "0.11.1"
 argon2 = "0.6.0"
 askama = "0.16.1"
 async-trait = "0.1.92"
+aws-sdk-s3 = { version = "1.165.0", default-features = false, features = ["rustls", "rt-tokio", "behavior-version-latest"] }
 axum = { version = "0.8.9", features = ["macros"] }
 base64 = "0.23.1"
 chrono = { version = "0.4.45", features = ["serde"] }
@@ -38,7 +39,7 @@ tower-http = { version = "0.7.1", features = ["trace"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 unicode-normalization = "0.1.26"
-uuid = { version = "1.29.3", features = ["serde"] }
+uuid = { version = "1.29.3", features = ["serde", "v4"] }
 
 [dev-dependencies]
 http-body-util = "0.1.5"

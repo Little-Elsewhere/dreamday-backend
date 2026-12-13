@@ -4,10 +4,11 @@ use std::time::Duration;
 use axum::Router;
 use chrono::{DateTime, TimeZone, Utc};
 use dreamday_backend::app::{AppState, build_router};
-use dreamday_backend::config::Config;
+use dreamday_backend::config::{Config, S3Config};
 use dreamday_backend::infra::clock::FakeClock;
 use dreamday_backend::infra::cpu_limiter::CpuLimiter;
 use dreamday_backend::infra::mailer::{Email, FakeMailer};
+use dreamday_backend::infra::storage::FakeStorage;
 use dreamday_backend::shared::crypto::SecretKey;
 use secrecy::SecretString;
 use sqlx::PgPool;
@@ -33,6 +34,7 @@ pub(crate) fn build_test_app(db: PgPool) -> TestApp {
     let clock = Arc::new(FakeClock::new(get_start_time()));
     let mailer = Arc::new(FakeMailer::default());
     let background_tasks = TaskTracker::new();
+    let storage = Arc::new(FakeStorage::default());
     let cpu_slots = Arc::new(Semaphore::new(CPU_SLOTS));
     let state = AppState {
         config: Arc::new(Config {
@@ -44,12 +46,21 @@ pub(crate) fn build_test_app(db: PgPool) -> TestApp {
             smtp_from: String::new(),
             data_encryption_key: SecretKey::from_base64(ENCRYPTION_KEY).unwrap(),
             data_hmac_key: SecretKey::from_base64(HMAC_KEY).unwrap(),
+            s3: S3Config {
+                endpoint: String::new(),
+                region: String::new(),
+                access_key_id: String::new(),
+                secret_access_key: SecretString::from(""),
+                public_bucket: String::new(),
+                private_bucket: String::new(),
+            },
         }),
         clock: clock.clone(),
         db: db.clone(),
         mailer: mailer.clone(),
         background_tasks: background_tasks.clone(),
         cpu_limiter: CpuLimiter::new(cpu_slots.clone(), CPU_WAIT),
+        storage,
     };
 
     TestApp {

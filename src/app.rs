@@ -21,12 +21,14 @@ use crate::infra::clock::SystemClock;
 use crate::infra::cpu_limiter::CpuLimiter;
 use crate::infra::db;
 use crate::infra::mailer::SmtpMailer;
+use crate::infra::storage::S3Storage;
 
 pub use router::build_router;
 pub use state::AppState;
 
 pub async fn run(config: Config) -> Result<(), Box<dyn Error>> {
     let mailer = SmtpMailer::new(config.smtp_url.expose_secret(), &config.smtp_from)?;
+    let storage = S3Storage::new(&config.s3);
     let pool = db::connect(config.database_url.expose_secret()).await?;
     db::migrate(&pool).await?;
     tracing::info!("database migrations are up to date");
@@ -43,6 +45,7 @@ pub async fn run(config: Config) -> Result<(), Box<dyn Error>> {
         mailer: Arc::new(mailer),
         background_tasks: background_tasks.clone(),
         cpu_limiter: CpuLimiter::new(Arc::new(Semaphore::new(cpu_slots)), CPU_WAIT_TIMEOUT),
+        storage: Arc::new(storage),
     };
 
     let listener = TcpListener::bind(address).await?;
