@@ -6,7 +6,6 @@ use crate::infra::cpu_limiter::CpuLimitError;
 #[strum(serialize_all = "snake_case")]
 pub(crate) enum AuthFieldError {
     EmailInvalid,
-    DisplayNameLength,
     PasswordLength,
     PasswordMissingUppercase,
     PasswordMissingLowercase,
@@ -85,7 +84,6 @@ mod tests {
     fn field_error_codes_are_snake_case_strings() {
         let codes: Vec<&'static str> = [
             AuthFieldError::EmailInvalid,
-            AuthFieldError::DisplayNameLength,
             AuthFieldError::PasswordLength,
             AuthFieldError::PasswordMissingUppercase,
             AuthFieldError::PasswordMissingLowercase,
@@ -101,7 +99,6 @@ mod tests {
             codes,
             [
                 "email_invalid",
-                "display_name_length",
                 "password_length",
                 "password_missing_uppercase",
                 "password_missing_lowercase",
