@@ -3,6 +3,7 @@ name: CI
 on:
   pull_request:
     branches: [develop, main]
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [develop]
 
@@ -140,3 +141,22 @@ jobs:
 
       - name: Run jscpd
         run: npx --yes jscpd@5.4.3
+
+  auto-merge:
+    name: Auto Merge
+    needs: [format, lint, test, secrets, commitlint, jscpd]
+    if: >
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.base.ref == 'develop'
+    permissions:
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Merge rebase and delete head branch
+        run: gh pr merge "$PR_NUMBER" --repo "$REPO" --rebase --delete-branch
