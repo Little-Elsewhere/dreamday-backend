@@ -2,7 +2,7 @@ use serde::Deserialize;
 
 use crate::features::auth::error::AuthFieldError;
 use crate::features::auth::model::{
-    Credentials, EmailAddress, Password, PasswordChange, PasswordReset, Registration,
+    Credentials, EmailAddress, Password, PasswordChange, PasswordReset, Registration, ReturnPath,
     normalize_entered_password,
 };
 use crate::http::error::AppError;
@@ -14,6 +14,8 @@ pub(crate) struct RegisterRequest {
     pub(crate) email: String,
     pub(crate) password: String,
     pub(crate) display_name: String,
+    #[serde(default)]
+    pub(crate) next: Option<String>,
 }
 
 impl TryFrom<RegisterRequest> for Registration {
@@ -23,12 +25,14 @@ impl TryFrom<RegisterRequest> for Registration {
         let email = EmailAddress::parse(&request.email);
         let password = Password::parse(&request.password);
         let display_name = DisplayName::parse(&request.display_name);
+        let next = request.next.as_deref().and_then(ReturnPath::parse);
 
         match (email, password, display_name) {
             (Ok(email), Ok(password), Ok(display_name)) => Ok(Registration {
                 email,
                 password,
                 display_name,
+                next,
             }),
             (email, password, display_name) => {
                 let mut errors = FieldErrors::default();
@@ -141,6 +145,7 @@ mod tests {
             email: "an@".to_string(),
             password: "dalat".to_string(),
             display_name: " ".to_string(),
+            next: None,
         };
 
         let errors = Registration::try_from(request).unwrap_err();
@@ -166,6 +171,7 @@ mod tests {
             email: "An@Example.com".to_string(),
             password: "Dalat@2026".to_string(),
             display_name: " An ".to_string(),
+            next: None,
         };
 
         let registration = Registration::try_from(request).unwrap();

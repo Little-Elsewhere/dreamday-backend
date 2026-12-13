@@ -73,7 +73,9 @@ pub(super) async fn send_token_email(
     };
     let app_url = &state.config.app_url;
     let message = match purpose {
-        TokenPurpose::VerifyEmail => render_verification_email(app_url, email, &token, locale),
+        TokenPurpose::VerifyEmail => {
+            render_verification_email(app_url, email, &token, None, locale)
+        }
         TokenPurpose::ResetPassword => render_reset_password_email(app_url, email, &token, locale),
     }?;
     tx.commit().await?;
