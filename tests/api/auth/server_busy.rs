@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use axum::http::StatusCode;
+use chrono::TimeDelta;
 use serde_json::json;
 use sqlx::PgPool;
 
@@ -111,4 +112,57 @@ async fn user_auth_s54_a_login_waits_for_a_slot_freed_in_time(db: PgPool) {
     });
 
     assert_eq!(response.status, StatusCode::OK);
+}
+
+async fn request_reset_token(app: &TestApp) -> String {
+    let before = app.mailer.sent().len();
+    forgot_password(app, "an@example.com").await;
+    let emails = app.wait_for_emails(before + 1).await;
+    extract_link_token(&emails[before], RESET_LINK_MARKER)
+}
+
+fn assert_token_rejected(response: &TestResponse, code: &str) {
+    assert_eq!(response.status, StatusCode::BAD_REQUEST);
+    assert_eq!(response.json(), json!({ "code": code }));
+}
+
+#[sqlx::test]
+async fn user_auth_s58_an_unknown_reset_link_is_rejected_while_hashing_is_busy(db: PgPool) {
+    let app = helpers::build_test_app(db);
+    register_verified_account(&app, "an@example.com").await;
+    let busy = app.occupy_every_cpu_slot().await;
+
+    let response = reset_password(&app, "not-a-real-token", NEW_PASSWORD).await;
+
+    assert_token_rejected(&response, "token_invalid");
+    drop(busy);
+}
+
+#[sqlx::test]
+async fn user_auth_s58_a_used_reset_link_is_rejected_while_hashing_is_busy(db: PgPool) {
+    let app = helpers::build_test_app(db);
+    register_verified_account(&app, "an@example.com").await;
+    let token = request_reset_token(&app).await;
+    reset_password(&app, &token, NEW_PASSWORD).await;
+    let busy = app.occupy_every_cpu_slot().await;
+
+    let response = reset_password(&app, &token, "Lan@2026thu2").await;
+
+    assert_token_rejected(&response, "token_invalid");
+    drop(busy);
+}
+
+#[sqlx::test]
+async fn user_auth_s58_an_expired_reset_link_is_rejected_while_hashing_is_busy(db: PgPool) {
+    let app = helpers::build_test_app(db);
+    register_verified_account(&app, "an@example.com").await;
+    let token = request_reset_token(&app).await;
+    app.clock
+        .set(helpers::get_start_time() + TimeDelta::minutes(15) + TimeDelta::seconds(1));
+    let busy = app.occupy_every_cpu_slot().await;
+
+    let response = reset_password(&app, &token, NEW_PASSWORD).await;
+
+    assert_token_rejected(&response, "token_expired");
+    drop(busy);
 }
