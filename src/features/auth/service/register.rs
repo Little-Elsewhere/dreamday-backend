@@ -1,4 +1,5 @@
 use crate::app::AppState;
+use crate::features::auth::constants::EMAIL_TOKEN_COOLDOWN;
 use crate::features::auth::db::users::{self, NewUser};
 use crate::features::auth::error::AuthError;
 use crate::features::auth::mail::account_exists::render_account_exists_email;
@@ -6,6 +7,7 @@ use crate::features::auth::mail::verify_email::render_verification_email;
 use crate::features::auth::model::{Registration, TokenPurpose};
 use crate::features::auth::security::password_hash::hash_password;
 use crate::features::auth::service::email_token::{issue_email_token, reissue_email_token};
+use crate::features::email_log::{EmailKind, record_email_unless_recent};
 use crate::infra::mailer;
 use crate::shared::crypto;
 use crate::shared::locale::Locale;
@@ -42,7 +44,19 @@ pub(crate) async fn register(
                 .await?
                 .ok_or(sqlx::Error::RowNotFound)?;
             if existing.email_verified_at.is_some() {
-                Some(render_account_exists_email(app_url, &email, locale)?)
+                let should_send = record_email_unless_recent(
+                    &mut tx,
+                    &new_user.email_hmac,
+                    EmailKind::AccountExists,
+                    now,
+                    EMAIL_TOKEN_COOLDOWN,
+                )
+                .await?;
+                if should_send {
+                    Some(render_account_exists_email(app_url, &email, locale)?)
+                } else {
+                    None
+                }
             } else {
                 match reissue_email_token(&mut tx, existing.id, TokenPurpose::VerifyEmail, now)
                     .await?

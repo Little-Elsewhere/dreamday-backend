@@ -1,15 +1,21 @@
 use chrono::{DateTime, TimeDelta, Utc};
 use sqlx::PgConnection;
 
+use crate::features::email_log::db::email_log;
 use crate::features::email_log::model::EmailKind;
 
 pub(crate) async fn record_email_unless_recent(
-    _conn: &mut PgConnection,
-    _recipient_hmac: &[u8],
-    _kind: EmailKind,
-    _now: DateTime<Utc>,
-    _cooldown: TimeDelta,
+    conn: &mut PgConnection,
+    recipient_hmac: &[u8],
+    kind: EmailKind,
+    now: DateTime<Utc>,
+    cooldown: TimeDelta,
 ) -> Result<bool, sqlx::Error> {
+    let latest = email_log::find_latest_email_sent_at(conn, recipient_hmac, kind).await?;
+    if latest.is_some_and(|sent_at| now < sent_at + cooldown) {
+        return Ok(false);
+    }
+    email_log::insert_email_log(conn, recipient_hmac, kind, now).await?;
     Ok(true)
 }
 
