@@ -15,6 +15,6 @@ pub(crate) async fn forgot_password(
     AppJson(request): AppJson<ForgotPasswordRequest>,
 ) -> Result<StatusCode, AppError> {
     let email = EmailAddress::try_from(request)?;
-    service::forgot_password(&state, email, locale).await?;
+    service::forgot_password(&state, email, locale);
     Ok(StatusCode::ACCEPTED)
 }
