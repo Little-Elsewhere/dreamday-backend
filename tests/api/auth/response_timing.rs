@@ -97,3 +97,17 @@ async fn user_auth_s57_a_malformed_email_is_rejected_without_background_work(db:
     }
     assert_eq!(app.count_background_tasks(), 0);
 }
+
+#[sqlx::test]
+async fn user_auth_s66_an_email_with_a_quoted_name_is_rejected(db: PgPool) {
+    let app = helpers::build_test_app(db);
+
+    let response = forgot_password(&app, "\"an nguyen\"@example.com").await;
+
+    assert_eq!(response.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        response.json(),
+        json!({ "code": "validation_failed", "fields": { "email": ["email_invalid"] } })
+    );
+    assert_eq!(app.count_background_tasks(), 0);
+}

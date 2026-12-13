@@ -374,3 +374,14 @@ async fn user_auth_s63_a_repeat_registration_after_60_seconds_sends_the_notice_a
     assert!(emails[2].body.contains(&format!("{APP_URL}/en/login")));
     assert!(!emails[2].body.contains("verify-email"));
 }
+
+#[sqlx::test]
+async fn user_auth_s65_rejects_an_email_with_an_ip_domain(db: PgPool) {
+    let app = helpers::build_test_app(db);
+
+    let response = register(&app, "an@[10.0.0.1]", VALID_PASSWORD, "An").await;
+
+    assert_rejected(&response, "email", &["email_invalid"]);
+    assert_eq!(count_users(&app).await, 0);
+    assert!(app.finish_background_tasks().await.is_empty());
+}
