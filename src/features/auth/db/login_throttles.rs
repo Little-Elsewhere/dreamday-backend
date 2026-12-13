@@ -32,6 +32,7 @@ pub(crate) async fn reserve_login_attempt(
 pub(crate) async fn release_login_attempt(
     conn: &mut PgConnection,
     email_hmac: &[u8],
+    _ticket: i32,
     released_at: DateTime<Utc>,
     max_attempts: i32,
 ) -> Result<(), sqlx::Error> {
@@ -138,11 +139,31 @@ mod tests {
             reserve(&mut conn, get_now()).await;
         }
 
-        release_login_attempt(&mut conn, EMAIL_HMAC, get_now(), MAX_ATTEMPTS)
+        release_login_attempt(&mut conn, EMAIL_HMAC, MAX_ATTEMPTS, get_now(), MAX_ATTEMPTS)
             .await
             .unwrap();
 
         assert_eq!(reserve(&mut conn, get_now()).await, Some(MAX_ATTEMPTS));
+        assert_eq!(reserve(&mut conn, get_now()).await, None);
+    }
+
+    #[sqlx::test]
+    async fn user_auth_s61_releasing_an_earlier_ticket_keeps_the_lock(db: PgPool) {
+        let mut conn = db.acquire().await.unwrap();
+        for _ in 1..=MAX_ATTEMPTS {
+            reserve(&mut conn, get_now()).await;
+        }
+
+        release_login_attempt(
+            &mut conn,
+            EMAIL_HMAC,
+            MAX_ATTEMPTS - 1,
+            get_now(),
+            MAX_ATTEMPTS,
+        )
+        .await
+        .unwrap();
+
         assert_eq!(reserve(&mut conn, get_now()).await, None);
     }
 }
