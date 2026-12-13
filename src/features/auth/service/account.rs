@@ -25,6 +25,19 @@ pub(crate) async fn rename_account(
     decrypt_account(state, row)
 }
 
+pub(crate) async fn replace_avatar_key(
+    state: &AppState,
+    user_id: Uuid,
+    avatar_key: Option<String>,
+) -> Result<(Account, Option<String>), AuthError> {
+    let now = state.clock.now();
+    let mut tx = state.db.begin().await?;
+    let previous = users::lock_user_avatar_key(&mut tx, user_id).await?;
+    let row = users::update_user_avatar_key(&mut tx, user_id, avatar_key.as_deref(), now).await?;
+    tx.commit().await?;
+    Ok((decrypt_account(state, row)?, previous))
+}
+
 fn decrypt_account(state: &AppState, row: AccountRow) -> Result<Account, AuthError> {
     let key = &state.config.data_encryption_key;
     Ok(Account {

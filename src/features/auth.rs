@@ -10,7 +10,8 @@ mod routes;
 mod security;
 mod service;
 
+pub(crate) use error::AuthError;
 pub(crate) use extract::CurrentUser;
 pub(crate) use model::Account;
 pub(crate) use routes::router;
-pub(crate) use service::{get_account, rename_account};
+pub(crate) use service::{get_account, rename_account, replace_avatar_key};
