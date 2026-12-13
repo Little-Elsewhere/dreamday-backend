@@ -34,6 +34,22 @@ impl TestApp {
         self.send(request).await
     }
 
+    pub(crate) async fn post_json_with_authorization(
+        &self,
+        path: &str,
+        authorization: &str,
+        body: Value,
+    ) -> TestResponse {
+        let request = Request::builder()
+            .method("POST")
+            .uri(path)
+            .header("content-type", "application/json")
+            .header("authorization", authorization)
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        self.send(request).await
+    }
+
     pub(crate) async fn send_with_authorization(
         &self,
         method: &str,
