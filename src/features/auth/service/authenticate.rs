@@ -8,7 +8,7 @@ use crate::features::auth::security::token::hash_token;
 pub(crate) async fn authenticate(state: &AppState, token: &str) -> Result<CurrentUser, AuthError> {
     let now = state.clock.now();
     let mut conn = state.db.acquire().await?;
-    let session_id = sessions::update_active_session_use(
+    let session = sessions::update_active_session_use(
         &mut conn,
         &hash_token(token),
         now,
@@ -16,5 +16,8 @@ pub(crate) async fn authenticate(state: &AppState, token: &str) -> Result<Curren
     )
     .await?
     .ok_or(AuthError::Unauthenticated)?;
-    Ok(CurrentUser { session_id })
+    Ok(CurrentUser {
+        session_id: session.id,
+        user_id: session.user_id,
+    })
 }

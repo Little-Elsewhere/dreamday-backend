@@ -1,7 +1,7 @@
 use serde::Deserialize;
 
 use crate::features::auth::model::{
-    Credentials, DisplayName, EmailAddress, Password, PasswordReset, Registration,
+    Credentials, DisplayName, EmailAddress, Password, PasswordChange, PasswordReset, Registration,
 };
 use crate::http::error::AppError;
 use crate::http::validation::FieldErrors;
@@ -75,6 +75,25 @@ impl TryFrom<LoginRequest> for Credentials {
         let email = EmailAddress::parse(&request.email)
             .map_err(|codes| FieldErrors::single("email", codes))?;
         Ok(Credentials::new(email, &request.password)?)
+    }
+}
+
+#[derive(Deserialize)]
+pub(crate) struct ChangePasswordRequest {
+    pub(crate) current_password: String,
+    pub(crate) new_password: String,
+}
+
+impl TryFrom<ChangePasswordRequest> for PasswordChange {
+    type Error = FieldErrors;
+
+    fn try_from(request: ChangePasswordRequest) -> Result<PasswordChange, FieldErrors> {
+        let new_password = Password::parse(&request.new_password)
+            .map_err(|codes| FieldErrors::single("new_password", codes))?;
+        Ok(PasswordChange {
+            current_password: request.current_password,
+            new_password,
+        })
     }
 }
 
