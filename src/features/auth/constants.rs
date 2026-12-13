@@ -4,6 +4,7 @@ use chrono::TimeDelta;
 
 pub(super) const DISPLAY_NAME_LENGTH: RangeInclusive<usize> = 1..=50;
 pub(super) const PASSWORD_LENGTH: RangeInclusive<usize> = 8..=128;
+pub(super) const MAX_LOGIN_PASSWORD_BYTES: usize = 2048;
 
 pub(super) const EMAIL_TOKEN_LIFETIME: TimeDelta = TimeDelta::minutes(15);
 pub(super) const EMAIL_TOKEN_COOLDOWN: TimeDelta = TimeDelta::seconds(60);
