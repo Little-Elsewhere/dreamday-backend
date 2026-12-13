@@ -390,3 +390,19 @@ async fn user_auth_s60_a_login_dropped_during_verification_does_not_count(db: Pg
     let response = login(&app, "an@example.com", PASSWORD).await;
     assert_eq!(response.status, StatusCode::OK);
 }
+
+#[sqlx::test]
+async fn user_auth_s64_an_overlong_password_is_refused_without_hashing_or_counting(db: PgPool) {
+    let app = helpers::build_test_app(db);
+    register_verified_account(&app, "an@example.com").await;
+    let busy = app.occupy_every_cpu_slot().await;
+
+    for password in ["a".repeat(129), "a".repeat(2 * 1024 * 1024 - 1024)] {
+        let response = login(&app, "an@example.com", &password).await;
+
+        assert_invalid_credentials(&response);
+    }
+    drop(busy);
+    app.finish_background_tasks().await;
+    assert!(list_throttles(&app).await.is_empty());
+}
