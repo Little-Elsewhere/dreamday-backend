@@ -1,6 +1,8 @@
 use tokio::signal;
 use tokio_util::task::TaskTracker;
 
+use crate::app::constants::SHUTDOWN_DRAIN_TIMEOUT;
+
 pub(super) async fn wait_for_signal() {
     let ctrl_c = async {
         signal::ctrl_c()
@@ -24,7 +26,15 @@ pub(super) async fn wait_for_signal() {
 pub(super) async fn drain(background_tasks: &TaskTracker) {
     tracing::info!("waiting for background tasks to finish");
     background_tasks.close();
-    background_tasks.wait().await;
+    if tokio::time::timeout(SHUTDOWN_DRAIN_TIMEOUT, background_tasks.wait())
+        .await
+        .is_err()
+    {
+        tracing::warn!(
+            unfinished = background_tasks.len(),
+            "gave up waiting for background tasks"
+        );
+    }
 }
 
 #[cfg(test)]
@@ -58,6 +68,6 @@ mod tests {
 
         drain(&background_tasks).await;
 
-        assert_eq!(started.elapsed(), Duration::from_secs(8));
+        assert_eq!(started.elapsed(), SHUTDOWN_DRAIN_TIMEOUT);
     }
 }
