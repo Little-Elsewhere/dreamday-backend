@@ -23,17 +23,25 @@ const VERIFY_LINK_MARKER: &str = "/verify-email?token=";
 const RESET_LINK_MARKER: &str = "/reset-password?token=";
 
 async fn register_account(app: &TestApp, email: &str) -> TestResponse {
+    register_account_as(app, email, "An").await
+}
+
+async fn register_account_as(app: &TestApp, email: &str, display_name: &str) -> TestResponse {
     app.post_json(
         "/auth/register",
         "en",
-        json!({ "email": email, "password": "Dalat@2026", "display_name": "An" }),
+        json!({ "email": email, "password": "Dalat@2026", "display_name": display_name }),
     )
     .await
 }
 
-async fn register_verified_account(app: &TestApp, email: &str) {
+pub(crate) async fn register_verified_account(app: &TestApp, email: &str) {
+    register_verified_account_as(app, email, "An").await;
+}
+
+pub(crate) async fn register_verified_account_as(app: &TestApp, email: &str, display_name: &str) {
     let before = app.mailer.sent().len();
-    register_account(app, email).await;
+    register_account_as(app, email, display_name).await;
     let emails = app.wait_for_emails(before + 1).await;
     let response = verify_email(
         app,
@@ -52,7 +60,7 @@ async fn login(app: &TestApp, email: &str, password: &str) -> TestResponse {
     .await
 }
 
-async fn start_session(app: &TestApp, email: &str) -> String {
+pub(crate) async fn start_session(app: &TestApp, email: &str) -> String {
     let response = login(app, email, "Dalat@2026").await;
     assert_eq!(response.status, StatusCode::OK);
     response.json()["token"].as_str().unwrap().to_string()
@@ -68,7 +76,7 @@ async fn logout(app: &TestApp, token: &str) -> TestResponse {
         .await
 }
 
-fn assert_unauthenticated(response: &TestResponse) {
+pub(crate) fn assert_unauthenticated(response: &TestResponse) {
     assert_eq!(response.status, StatusCode::UNAUTHORIZED);
     assert_eq!(response.json(), json!({ "code": "unauthenticated" }));
 }
@@ -108,7 +116,7 @@ fn extract_link_token(email: &Email, marker: &str) -> String {
         .to_string()
 }
 
-async fn assert_stored_nowhere(app: &TestApp, plaintexts: &[&str]) {
+pub(crate) async fn assert_stored_nowhere(app: &TestApp, plaintexts: &[&str]) {
     let tables: Vec<String> = sqlx::query_scalar(
         "SELECT table_name::text FROM information_schema.tables WHERE table_schema = 'public'",
     )
