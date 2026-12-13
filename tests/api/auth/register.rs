@@ -385,3 +385,56 @@ async fn user_auth_s65_rejects_an_email_with_an_ip_domain(db: PgPool) {
     assert_eq!(count_users(&app).await, 0);
     assert!(app.finish_background_tasks().await.is_empty());
 }
+
+#[sqlx::test]
+async fn user_auth_s43_the_verification_link_keeps_the_return_path(db: PgPool) {
+    let app = helpers::build_test_app(db);
+
+    app.post_json(
+        "/auth/register",
+        "en",
+        json!({
+            "email": "an@example.com",
+            "password": VALID_PASSWORD,
+            "display_name": "An",
+            "next": "/trips/abc/invitations/xyz?from=email"
+        }),
+    )
+    .await;
+
+    let emails = app.wait_for_emails(1).await;
+    assert!(
+        emails[0]
+            .body
+            .contains("&next=%2Ftrips%2Fabc%2Finvitations%2Fxyz%3Ffrom%3Demail"),
+        "{}",
+        emails[0].body
+    );
+}
+
+#[sqlx::test]
+async fn user_auth_s44_a_return_path_outside_the_app_is_dropped(db: PgPool) {
+    let app = helpers::build_test_app(db);
+
+    for (index, next) in ["https://evil.example", "//evil.example", "/\\evil.example"]
+        .into_iter()
+        .enumerate()
+    {
+        app.post_json(
+            "/auth/register",
+            "en",
+            json!({
+                "email": format!("an{index}@example.com"),
+                "password": VALID_PASSWORD,
+                "display_name": "An",
+                "next": next
+            }),
+        )
+        .await;
+    }
+
+    let emails = app.wait_for_emails(3).await;
+    for email in emails {
+        assert!(!email.body.contains("next="), "{}", email.body);
+    }
+}
