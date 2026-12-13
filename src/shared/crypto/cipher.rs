@@ -20,7 +20,6 @@ pub(crate) fn encrypt(key: &SecretKey, plaintext: &str) -> Vec<u8> {
     stored
 }
 
-#[cfg_attr(not(test), expect(dead_code))]
 pub(crate) fn decrypt(key: &SecretKey, stored: &[u8]) -> Result<String, CryptoError> {
     if stored.len() < HEADER_LENGTH || stored[0] != KEY_VERSION {
         return Err(CryptoError::Decrypt);

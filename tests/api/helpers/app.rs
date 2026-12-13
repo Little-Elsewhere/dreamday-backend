@@ -14,7 +14,7 @@ use sqlx::PgPool;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio_util::task::TaskTracker;
 
-use super::constants::{APP_URL, CPU_SLOTS, CPU_WAIT, ENCRYPTION_KEY, HMAC_KEY};
+use super::constants::{APP_URL, CPU_SLOTS, CPU_WAIT, ENCRYPTION_KEY, HMAC_KEY, MEDIA_PUBLIC_URL};
 
 pub(crate) struct TestApp {
     pub(crate) router: Router,
@@ -39,6 +39,7 @@ pub(crate) fn build_test_app(db: PgPool) -> TestApp {
             port: 0,
             database_url: SecretString::from(""),
             app_url: APP_URL.to_string(),
+            media_public_url: MEDIA_PUBLIC_URL.to_string(),
             smtp_url: SecretString::from(""),
             smtp_from: String::new(),
             data_encryption_key: SecretKey::from_base64(ENCRYPTION_KEY).unwrap(),

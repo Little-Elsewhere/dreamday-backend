@@ -1,3 +1,4 @@
+mod account;
 mod credentials;
 mod email_address;
 mod password;
@@ -6,6 +7,7 @@ mod password_reset;
 mod registration;
 mod token_purpose;
 
+pub(crate) use account::Account;
 pub(crate) use credentials::{Credentials, normalize_entered_password};
 pub(crate) use email_address::EmailAddress;
 pub(crate) use password::Password;

@@ -4,8 +4,8 @@ mod error;
 use secrecy::SecretString;
 
 use crate::config::constants::{
-    APP_PORT, APP_URL, DATA_ENCRYPTION_KEY, DATA_HMAC_KEY, DATABASE_URL, DEFAULT_PORT, SMTP_FROM,
-    SMTP_URL,
+    APP_PORT, APP_URL, DATA_ENCRYPTION_KEY, DATA_HMAC_KEY, DATABASE_URL, DEFAULT_PORT,
+    MEDIA_PUBLIC_URL, SMTP_FROM, SMTP_URL,
 };
 use crate::shared::crypto::SecretKey;
 
@@ -16,6 +16,7 @@ pub struct Config {
     pub port: u16,
     pub database_url: SecretString,
     pub app_url: String,
+    pub media_public_url: String,
     pub smtp_url: SecretString,
     pub smtp_from: String,
     pub data_encryption_key: SecretKey,
@@ -45,6 +46,9 @@ impl Config {
         let app_url = read_required(&lookup, APP_URL)?
             .trim_end_matches('/')
             .to_string();
+        let media_public_url = read_required(&lookup, MEDIA_PUBLIC_URL)?
+            .trim_end_matches('/')
+            .to_string();
         let smtp_url = SecretString::from(read_required(&lookup, SMTP_URL)?);
         let smtp_from = read_required(&lookup, SMTP_FROM)?;
 
@@ -55,6 +59,7 @@ impl Config {
             port,
             database_url,
             app_url,
+            media_public_url,
             smtp_url,
             smtp_from,
             data_encryption_key,
@@ -98,9 +103,10 @@ mod tests {
     const ENCRYPTION_KEY: &str = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
     const HMAC_KEY: &str = "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=";
 
-    const VALID: [(&str, &str); 6] = [
+    const VALID: [(&str, &str); 7] = [
         ("DATABASE_URL", DATABASE_URL_VALUE),
         ("APP_URL", "https://dreamday.example/"),
+        ("MEDIA_PUBLIC_URL", "https://media.dreamday.example/public/"),
         ("SMTP_URL", "smtp://localhost:1025"),
         ("SMTP_FROM", "Dreamday <no-reply@dreamday.example>"),
         ("DATA_ENCRYPTION_KEY", ENCRYPTION_KEY),
@@ -201,6 +207,28 @@ mod tests {
         let error = config_with(&[("APP_URL", None)]).unwrap_err();
 
         assert_eq!(error, ConfigError::Missing { name: "APP_URL" });
+    }
+
+    #[test]
+    fn reads_media_public_url_without_a_trailing_slash() {
+        let config = config_with(&[]).unwrap();
+
+        assert_eq!(
+            config.media_public_url,
+            "https://media.dreamday.example/public"
+        );
+    }
+
+    #[test]
+    fn rejects_missing_media_public_url() {
+        let error = config_with(&[("MEDIA_PUBLIC_URL", None)]).unwrap_err();
+
+        assert_eq!(
+            error,
+            ConfigError::Missing {
+                name: "MEDIA_PUBLIC_URL"
+            }
+        );
     }
 
     #[test]

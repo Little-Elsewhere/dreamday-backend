@@ -10,4 +10,7 @@ mod routes;
 mod security;
 mod service;
 
+pub(crate) use extract::CurrentUser;
+pub(crate) use model::Account;
 pub(crate) use routes::router;
+pub(crate) use service::{get_account, rename_account};
