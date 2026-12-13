@@ -49,4 +49,15 @@ mod tests {
 
         assert!(finished.load(Ordering::SeqCst));
     }
+
+    #[tokio::test(start_paused = true)]
+    async fn drain_gives_up_after_the_drain_timeout() {
+        let background_tasks = TaskTracker::new();
+        background_tasks.spawn(tokio::time::sleep(Duration::from_secs(60)));
+        let started = tokio::time::Instant::now();
+
+        drain(&background_tasks).await;
+
+        assert_eq!(started.elapsed(), Duration::from_secs(8));
+    }
 }
