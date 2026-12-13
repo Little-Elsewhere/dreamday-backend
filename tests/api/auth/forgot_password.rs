@@ -81,6 +81,7 @@ async fn user_auth_r10_a_new_link_replaces_the_older_one(db: PgPool) {
     let app = helpers::build_test_app(db);
     register_verified_account(&app, "an@example.com").await;
     forgot_password(&app, "an@example.com").await;
+    app.wait_for_emails(2).await;
     app.clock
         .set(helpers::get_start_time() + TimeDelta::seconds(61));
     forgot_password(&app, "an@example.com").await;

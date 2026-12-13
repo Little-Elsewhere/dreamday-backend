@@ -15,6 +15,6 @@ pub(crate) async fn resend_verification(
     AppJson(request): AppJson<ResendVerificationRequest>,
 ) -> Result<StatusCode, AppError> {
     let email = EmailAddress::try_from(request)?;
-    service::resend_verification(&state, email, locale).await?;
+    service::resend_verification(&state, email, locale);
     Ok(StatusCode::ACCEPTED)
 }

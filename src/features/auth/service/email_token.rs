@@ -66,8 +66,8 @@ pub(super) async fn send_token_email(
     email: &EmailAddress,
     purpose: TokenPurpose,
     locale: Locale,
+    now: DateTime<Utc>,
 ) -> Result<(), AuthError> {
-    let now = state.clock.now();
     let Some(token) = reissue_email_token(&mut tx, user_id, purpose, now).await? else {
         return Ok(());
     };
@@ -80,6 +80,17 @@ pub(super) async fn send_token_email(
 
     mailer::send_in_background(&state.background_tasks, state.mailer.clone(), message);
     Ok(())
+}
+
+pub(super) fn spawn_token_email(
+    state: &AppState,
+    work: impl Future<Output = Result<(), AuthError>> + Send + 'static,
+) {
+    state.background_tasks.spawn(async move {
+        if let Err(error) = work.await {
+            tracing::error!(%error, "email token was not issued");
+        }
+    });
 }
 
 pub(super) async fn redeem_email_token(
