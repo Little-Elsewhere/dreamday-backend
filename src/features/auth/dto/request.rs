@@ -3,6 +3,7 @@ use serde::Deserialize;
 use crate::features::auth::model::{
     Credentials, DisplayName, EmailAddress, Password, PasswordReset, Registration,
 };
+use crate::http::error::AppError;
 use crate::http::validation::FieldErrors;
 
 #[derive(Deserialize)]
@@ -68,12 +69,12 @@ pub(crate) struct LoginRequest {
 }
 
 impl TryFrom<LoginRequest> for Credentials {
-    type Error = FieldErrors;
+    type Error = AppError;
 
-    fn try_from(request: LoginRequest) -> Result<Credentials, FieldErrors> {
+    fn try_from(request: LoginRequest) -> Result<Credentials, AppError> {
         let email = EmailAddress::parse(&request.email)
             .map_err(|codes| FieldErrors::single("email", codes))?;
-        Ok(Credentials::new(email, &request.password))
+        Ok(Credentials::new(email, &request.password)?)
     }
 }
 
