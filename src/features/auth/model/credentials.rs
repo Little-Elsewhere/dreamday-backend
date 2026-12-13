@@ -2,6 +2,7 @@ use std::fmt;
 
 use unicode_normalization::UnicodeNormalization;
 
+use crate::features::auth::constants::{MAX_LOGIN_PASSWORD_BYTES, PASSWORD_LENGTH};
 use crate::features::auth::error::AuthError;
 use crate::features::auth::model::EmailAddress;
 
@@ -21,10 +22,14 @@ impl fmt::Debug for Credentials {
 
 impl Credentials {
     pub(crate) fn new(email: EmailAddress, password: &str) -> Result<Credentials, AuthError> {
-        Ok(Credentials {
-            email,
-            password: password.nfc().collect(),
-        })
+        if password.len() > MAX_LOGIN_PASSWORD_BYTES {
+            return Err(AuthError::InvalidCredentials);
+        }
+        let password: String = password.nfc().collect();
+        if password.chars().count() > *PASSWORD_LENGTH.end() {
+            return Err(AuthError::InvalidCredentials);
+        }
+        Ok(Credentials { email, password })
     }
 }
 
