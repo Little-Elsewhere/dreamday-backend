@@ -7,7 +7,13 @@ impl EmailAddress {
     pub(crate) fn parse(value: &str) -> Result<EmailAddress, Vec<AuthFieldError>> {
         let email = value.trim().to_lowercase();
         match email.parse::<lettre::Address>() {
-            Ok(address) if address.domain().contains('.') => Ok(EmailAddress(email)),
+            Ok(address)
+                if address.domain().contains('.')
+                    && !address.domain().starts_with('[')
+                    && !address.user().starts_with('"') =>
+            {
+                Ok(EmailAddress(email))
+            }
             _ => Err(vec![AuthFieldError::EmailInvalid]),
         }
     }
