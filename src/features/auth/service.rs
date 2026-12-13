@@ -10,7 +10,7 @@ mod resend_verification;
 mod reset_password;
 mod verify_email;
 
-pub(crate) use account::{get_account, rename_account};
+pub(crate) use account::{get_account, rename_account, replace_avatar_key};
 pub(crate) use authenticate::authenticate;
 pub(crate) use change_password::change_password;
 pub(crate) use forgot_password::forgot_password;

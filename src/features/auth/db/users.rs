@@ -165,6 +165,36 @@ pub(crate) async fn update_user_display_name(
     .await
 }
 
+pub(crate) async fn lock_user_avatar_key(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar!(
+        "SELECT avatar_key FROM users WHERE id = $1 FOR UPDATE",
+        user_id
+    )
+    .fetch_one(conn)
+    .await
+}
+
+pub(crate) async fn update_user_avatar_key(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    avatar_key: Option<&str>,
+    updated_at: DateTime<Utc>,
+) -> Result<AccountRow, sqlx::Error> {
+    sqlx::query_as!(
+        AccountRow,
+        "UPDATE users SET avatar_key = $2, updated_at = $3 WHERE id = $1
+         RETURNING id, email_ciphertext, display_name_ciphertext, avatar_key, created_at",
+        user_id,
+        avatar_key,
+        updated_at
+    )
+    .fetch_one(conn)
+    .await
+}
+
 pub(crate) async fn update_user_email_verified_at(
     conn: &mut PgConnection,
     user_id: Uuid,
