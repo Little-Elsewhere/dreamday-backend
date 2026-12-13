@@ -61,6 +61,24 @@ impl TestApp {
         self.send(request).await
     }
 
+    pub(crate) async fn send_bytes_with_authorization(
+        &self,
+        method: &str,
+        path: &str,
+        authorization: &str,
+        content_type: &str,
+        body: Vec<u8>,
+    ) -> TestResponse {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("content-type", content_type)
+            .header("authorization", authorization)
+            .body(Body::from(body))
+            .unwrap();
+        self.send(request).await
+    }
+
     pub(crate) async fn send_with_authorization(
         &self,
         method: &str,

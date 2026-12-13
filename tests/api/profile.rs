@@ -1,1 +1,2 @@
+mod avatar;
 mod me;
