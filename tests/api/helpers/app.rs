@@ -22,6 +22,7 @@ pub(crate) struct TestApp {
     pub(crate) clock: Arc<FakeClock>,
     pub(crate) mailer: Arc<FakeMailer>,
     pub(crate) db: PgPool,
+    pub(crate) storage: Arc<FakeStorage>,
     background_tasks: TaskTracker,
     cpu_slots: Arc<Semaphore>,
 }
@@ -60,7 +61,7 @@ pub(crate) fn build_test_app(db: PgPool) -> TestApp {
         mailer: mailer.clone(),
         background_tasks: background_tasks.clone(),
         cpu_limiter: CpuLimiter::new(cpu_slots.clone(), CPU_WAIT),
-        storage,
+        storage: storage.clone(),
     };
 
     TestApp {
@@ -68,6 +69,7 @@ pub(crate) fn build_test_app(db: PgPool) -> TestApp {
         clock,
         mailer,
         db,
+        storage,
         background_tasks,
         cpu_slots,
     }
