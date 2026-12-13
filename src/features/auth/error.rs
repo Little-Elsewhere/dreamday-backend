@@ -1,4 +1,5 @@
 use crate::http::error::AppError;
+use crate::http::validation::FieldErrors;
 use crate::infra::cpu_limiter::CpuLimitError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr)]
@@ -11,6 +12,7 @@ pub(crate) enum AuthFieldError {
     PasswordMissingLowercase,
     PasswordMissingDigit,
     PasswordMissingSpecial,
+    PasswordIncorrect,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -23,6 +25,8 @@ pub(crate) enum AuthError {
     InvalidCredentials,
     #[error("the email has not been verified")]
     EmailNotVerified,
+    #[error("the current password is wrong")]
+    PasswordIncorrect,
     #[error("login is locked for this email")]
     LoginLocked,
     #[error("the request has no valid session")]
@@ -55,6 +59,10 @@ impl From<AuthError> for AppError {
             AuthError::TokenExpired => AppError::BadRequest("token_expired"),
             AuthError::InvalidCredentials => AppError::Unauthorized("invalid_credentials"),
             AuthError::EmailNotVerified => AppError::Forbidden("email_not_verified"),
+            AuthError::PasswordIncorrect => AppError::Validation(FieldErrors::single(
+                "current_password",
+                [AuthFieldError::PasswordIncorrect],
+            )),
             AuthError::LoginLocked => AppError::TooManyRequests("login_locked"),
             AuthError::Unauthenticated => AppError::Unauthorized("unauthenticated"),
             AuthError::ServerBusy => AppError::ServerBusy,
@@ -83,6 +91,7 @@ mod tests {
             AuthFieldError::PasswordMissingLowercase,
             AuthFieldError::PasswordMissingDigit,
             AuthFieldError::PasswordMissingSpecial,
+            AuthFieldError::PasswordIncorrect,
         ]
         .into_iter()
         .map(Into::into)
@@ -98,6 +107,7 @@ mod tests {
                 "password_missing_lowercase",
                 "password_missing_digit",
                 "password_missing_special",
+                "password_incorrect",
             ]
         );
     }

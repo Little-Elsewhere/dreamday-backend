@@ -14,4 +14,5 @@ pub(crate) fn router() -> Router<AppState> {
         .route("/session", get(handlers::session))
         .route("/forgot-password", post(handlers::forgot_password))
         .route("/reset-password", post(handlers::reset_password))
+        .route("/change-password", post(handlers::change_password))
 }

@@ -4,11 +4,13 @@ use axum::http::StatusCode;
 
 use crate::app::AppState;
 use crate::features::auth::dto::{
-    EmailRequest, LoginRequest, LoginResponse, RegisterRequest, ResetPasswordRequest,
-    VerifyEmailRequest,
+    ChangePasswordRequest, EmailRequest, LoginRequest, LoginResponse, RegisterRequest,
+    ResetPasswordRequest, VerifyEmailRequest,
 };
 use crate::features::auth::extract::CurrentUser;
-use crate::features::auth::model::{Credentials, EmailAddress, PasswordReset, Registration};
+use crate::features::auth::model::{
+    Credentials, EmailAddress, PasswordChange, PasswordReset, Registration,
+};
 use crate::features::auth::service;
 use crate::http::error::AppError;
 use crate::http::extract::AppJson;
@@ -79,5 +81,15 @@ pub(crate) async fn reset_password(
 ) -> Result<StatusCode, AppError> {
     let password_reset = PasswordReset::try_from(request)?;
     service::reset_password(&state, password_reset).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub(crate) async fn change_password(
+    State(state): State<AppState>,
+    current_user: CurrentUser,
+    AppJson(request): AppJson<ChangePasswordRequest>,
+) -> Result<StatusCode, AppError> {
+    let password_change = PasswordChange::try_from(request)?;
+    service::change_password(&state, current_user, password_change).await?;
     Ok(StatusCode::NO_CONTENT)
 }

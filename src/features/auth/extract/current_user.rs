@@ -12,6 +12,7 @@ use crate::http::error::AppError;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct CurrentUser {
     pub(crate) session_id: Uuid,
+    pub(crate) user_id: Uuid,
 }
 
 impl FromRequestParts<AppState> for CurrentUser {

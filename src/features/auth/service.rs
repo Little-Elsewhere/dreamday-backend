@@ -1,4 +1,5 @@
 mod authenticate;
+mod change_password;
 mod email_token;
 mod forgot_password;
 mod login;
@@ -9,6 +10,7 @@ mod reset_password;
 mod verify_email;
 
 pub(crate) use authenticate::authenticate;
+pub(crate) use change_password::change_password;
 pub(crate) use forgot_password::forgot_password;
 pub(crate) use login::login;
 pub(crate) use logout::logout;

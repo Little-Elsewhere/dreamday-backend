@@ -66,6 +66,15 @@ pub(crate) async fn find_login_user_by_email_hmac(
     .await
 }
 
+pub(crate) async fn find_user_password_hash(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+) -> Result<String, sqlx::Error> {
+    sqlx::query_scalar!("SELECT password_hash FROM users WHERE id = $1", user_id)
+        .fetch_one(conn)
+        .await
+}
+
 pub(crate) async fn lock_user_password_hash(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -97,6 +106,23 @@ pub(crate) async fn update_user_password_after_reset(
     )
     .fetch_one(conn)
     .await
+}
+
+pub(crate) async fn update_user_password(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    password_hash: &str,
+    changed_at: DateTime<Utc>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE users SET password_hash = $2, updated_at = $3 WHERE id = $1",
+        user_id,
+        password_hash,
+        changed_at
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 pub(crate) async fn update_user_email_verified_at(
