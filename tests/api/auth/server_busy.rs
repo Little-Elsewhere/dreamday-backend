@@ -44,6 +44,7 @@ async fn user_auth_s50_a_login_is_refused_while_hashing_is_busy_and_does_not_cou
 
     assert_server_busy(&response);
     assert_eq!(count_rows(&app, "sessions").await, 0);
+    app.finish_background_tasks().await;
     assert!(
         list_failed_counts(&app)
             .await

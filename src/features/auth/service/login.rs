@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgPool};
+use tokio_util::task::TaskTracker;
 
 use crate::app::AppState;
 use crate::features::auth::constants::{LOGIN_LOCK_DURATION, LOGIN_MAX_FAILURES, SESSION_LIFETIME};
@@ -17,68 +18,106 @@ pub(crate) async fn login(state: &AppState, credentials: Credentials) -> Result<
     let now = state.clock.now();
     let email_hmac = crypto::hmac(&state.config.data_hmac_key, email.as_str());
 
-    let (ticket, user) = {
+    let (attempt, user) = {
         let mut conn = state.db.acquire().await?;
+        let attempt = LoginAttempt::reserve(state, &mut conn, email_hmac, now)
+            .await?
+            .ok_or(AuthError::LoginLocked)?;
+        let user = users::find_login_user_by_email_hmac(&mut conn, &attempt.email_hmac).await?;
+        (attempt, user)
+    };
+
+    let password_hash = user.as_ref().map(|user| user.password_hash.clone());
+    let password_matches = verify_password(&state.cpu_limiter, password, password_hash).await?;
+    let Some(user) = user.filter(|_| password_matches) else {
+        return Err(attempt.count());
+    };
+    if user.email_verified_at.is_none() {
+        return Err(AuthError::EmailNotVerified);
+    }
+
+    let mut tx = state.db.begin().await?;
+    let Some(token) = start_session(&mut tx, &user, &attempt.email_hmac, now).await? else {
+        return Err(attempt.count());
+    };
+    tx.commit().await?;
+    attempt.settle();
+    Ok(token)
+}
+
+struct LoginAttempt {
+    db: PgPool,
+    background_tasks: TaskTracker,
+    email_hmac: Vec<u8>,
+    ticket: i32,
+    now: DateTime<Utc>,
+    settled: bool,
+}
+
+impl LoginAttempt {
+    async fn reserve(
+        state: &AppState,
+        conn: &mut PgConnection,
+        email_hmac: Vec<u8>,
+        now: DateTime<Utc>,
+    ) -> Result<Option<LoginAttempt>, sqlx::Error> {
         let ticket = login_throttles::reserve_login_attempt(
-            &mut conn,
+            conn,
             &email_hmac,
             now,
             LOGIN_MAX_FAILURES,
             now + LOGIN_LOCK_DURATION,
         )
-        .await?
-        .ok_or(AuthError::LoginLocked)?;
-        let user = users::find_login_user_by_email_hmac(&mut conn, &email_hmac).await?;
-        (ticket, user)
-    };
-
-    let password_hash = user.as_ref().map(|user| user.password_hash.clone());
-    let password_matches = match verify_password(&state.cpu_limiter, password, password_hash).await
-    {
-        Err(AuthError::ServerBusy) => {
-            let mut conn = state.db.acquire().await?;
-            login_throttles::release_login_attempt(
-                &mut conn,
-                &email_hmac,
-                ticket,
-                now,
-                LOGIN_MAX_FAILURES,
-            )
-            .await?;
-            return Err(AuthError::ServerBusy);
-        }
-        result => result?,
-    };
-    let Some(user) = user.filter(|_| password_matches) else {
-        return Err(failed_attempt(ticket));
-    };
-    if user.email_verified_at.is_none() {
-        let mut conn = state.db.acquire().await?;
-        login_throttles::release_login_attempt(
-            &mut conn,
-            &email_hmac,
+        .await?;
+        Ok(ticket.map(|ticket| LoginAttempt {
+            db: state.db.clone(),
+            background_tasks: state.background_tasks.clone(),
+            email_hmac,
             ticket,
             now,
-            LOGIN_MAX_FAILURES,
-        )
-        .await?;
-        return Err(AuthError::EmailNotVerified);
+            settled: false,
+        }))
     }
 
-    let mut tx = state.db.begin().await?;
-    let token = start_session(&mut tx, &user, &email_hmac, now)
-        .await?
-        .ok_or_else(|| failed_attempt(ticket))?;
-    tx.commit().await?;
-    Ok(token)
+    fn count(mut self) -> AuthError {
+        self.settled = true;
+        if self.ticket >= LOGIN_MAX_FAILURES {
+            AuthError::LoginLocked
+        } else {
+            AuthError::InvalidCredentials
+        }
+    }
+
+    fn settle(mut self) {
+        self.settled = true;
+    }
 }
 
-fn failed_attempt(ticket: i32) -> AuthError {
-    if ticket >= LOGIN_MAX_FAILURES {
-        AuthError::LoginLocked
-    } else {
-        AuthError::InvalidCredentials
+impl Drop for LoginAttempt {
+    fn drop(&mut self) {
+        if self.settled {
+            return;
+        }
+        let db = self.db.clone();
+        let email_hmac = std::mem::take(&mut self.email_hmac);
+        let (ticket, now) = (self.ticket, self.now);
+        self.background_tasks.spawn(async move {
+            if let Err(error) = release(&db, &email_hmac, ticket, now).await {
+                tracing::error!(%error, "login attempt was not released");
+            }
+        });
     }
+}
+
+async fn release(
+    db: &PgPool,
+    email_hmac: &[u8],
+    ticket: i32,
+    now: DateTime<Utc>,
+) -> Result<(), sqlx::Error> {
+    let mut conn = db.acquire().await?;
+    login_throttles::release_login_attempt(&mut conn, email_hmac, ticket, now, LOGIN_MAX_FAILURES)
+        .await
 }
 
 async fn start_session(
