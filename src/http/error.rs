@@ -26,7 +26,7 @@ pub(crate) enum AppError {
     PayloadTooLarge,
     #[error("request took too long")]
     RequestTimeout,
-    #[error("no CPU slot became free in time")]
+    #[error("the server is too busy to take the request")]
     ServerBusy,
     #[error("validation failed")]
     Validation(FieldErrors),
@@ -42,7 +42,10 @@ impl From<FieldErrors> for AppError {
 
 impl From<sqlx::Error> for AppError {
     fn from(error: sqlx::Error) -> AppError {
-        AppError::Internal(Box::new(error))
+        match error {
+            sqlx::Error::PoolTimedOut => AppError::ServerBusy,
+            error => AppError::Internal(Box::new(error)),
+        }
     }
 }
 
