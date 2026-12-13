@@ -4,6 +4,7 @@ use axum::http::StatusCode;
 use chrono::TimeDelta;
 use serde_json::json;
 use sqlx::PgPool;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 
 use super::{
     RESET_LINK_MARKER, check_session, extract_link_token, forgot_password, login, register_account,
@@ -166,4 +167,29 @@ async fn user_auth_s58_an_expired_reset_link_is_rejected_while_hashing_is_busy(d
 
     assert_token_rejected(&response, "token_expired");
     drop(busy);
+}
+
+#[sqlx::test]
+async fn a_request_is_refused_when_no_database_connection_frees_up(
+    pool_options: PgPoolOptions,
+    connect_options: PgConnectOptions,
+) {
+    let db = pool_options
+        .max_connections(1)
+        .acquire_timeout(Duration::from_millis(50))
+        .connect_with(connect_options)
+        .await
+        .unwrap();
+    let app = helpers::build_test_app(db.clone());
+    let held = db.acquire().await.unwrap();
+
+    let response = tokio::time::timeout(
+        Duration::from_secs(5),
+        check_session(&app, "any-session-token"),
+    )
+    .await
+    .expect("the request is answered before the request timeout");
+
+    assert_server_busy(&response);
+    drop(held);
 }
