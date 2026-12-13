@@ -78,4 +78,20 @@ mod tests {
             assert!(EmailAddress::parse(&email).is_err(), "{email}");
         }
     }
+
+    #[test]
+    fn user_auth_s65_s66_email_rejects_ip_domains_and_quoted_names() {
+        for email in [
+            "an@[10.0.0.1]",
+            "an@[IPv6:::1]",
+            "\"an\"@example.com",
+            "\"an nguyen\"@example.com",
+        ] {
+            assert_eq!(
+                EmailAddress::parse(email),
+                Err(vec![AuthFieldError::EmailInvalid]),
+                "{email}"
+            );
+        }
+    }
 }
