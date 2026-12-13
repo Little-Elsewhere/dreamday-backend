@@ -1,3 +1,4 @@
+mod change_password;
 mod forgot_password;
 mod login;
 mod logout;
