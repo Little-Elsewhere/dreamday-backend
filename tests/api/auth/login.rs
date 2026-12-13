@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use axum::http::StatusCode;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -48,6 +50,19 @@ async fn get_user_id(app: &TestApp) -> Uuid {
         .fetch_one(&app.db)
         .await
         .unwrap()
+}
+
+async fn get_throttle(app: &TestApp) -> (i32, Option<DateTime<Utc>>) {
+    sqlx::query_as("SELECT failed_count, locked_until FROM login_throttles")
+        .fetch_one(&app.db)
+        .await
+        .unwrap()
+}
+
+async fn wait_for_failed_count(app: &TestApp, count: i32) {
+    while get_throttle(app).await.0 != count {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
 }
 
 async fn list_throttles(app: &TestApp) -> Vec<(Vec<u8>, i32)> {
@@ -333,4 +348,44 @@ async fn user_auth_r7_rejects_a_malformed_email_without_counting_it(db: PgPool) 
         json!({ "code": "validation_failed", "fields": { "email": ["email_invalid"] } })
     );
     assert!(list_throttles(&app).await.is_empty());
+}
+
+#[sqlx::test]
+async fn user_auth_s59_a_system_error_while_checking_the_password_does_not_count(db: PgPool) {
+    let app = helpers::build_test_app(db);
+    register_verified_account(&app, "an@example.com").await;
+    fail_login(&app, "an@example.com", 4).await;
+    sqlx::query("UPDATE users SET password_hash = 'not-an-argon2-hash'")
+        .execute(&app.db)
+        .await
+        .unwrap();
+
+    let response = login(&app, "an@example.com", PASSWORD).await;
+
+    assert_eq!(response.status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(response.json(), json!({ "code": "internal_error" }));
+    assert_eq!(count_sessions(&app).await, 0);
+    app.finish_background_tasks().await;
+    assert_eq!(get_throttle(&app).await, (4, None));
+}
+
+#[sqlx::test]
+async fn user_auth_s60_a_login_dropped_during_verification_does_not_count(db: PgPool) {
+    let app = helpers::build_test_app(db);
+    register_verified_account(&app, "an@example.com").await;
+    fail_login(&app, "an@example.com", 4).await;
+    let busy = app.occupy_every_cpu_slot().await;
+
+    tokio::select! {
+        response = login(&app, "an@example.com", PASSWORD) => {
+            panic!("the login ended with {} before it was dropped", response.status)
+        }
+        () = wait_for_failed_count(&app, 5) => {}
+    }
+    drop(busy);
+    app.finish_background_tasks().await;
+
+    assert_eq!(get_throttle(&app).await, (4, None));
+    let response = login(&app, "an@example.com", PASSWORD).await;
+    assert_eq!(response.status, StatusCode::OK);
 }

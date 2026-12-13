@@ -37,8 +37,14 @@ pub(crate) async fn login(state: &AppState, credentials: Credentials) -> Result<
     {
         Err(AuthError::ServerBusy) => {
             let mut conn = state.db.acquire().await?;
-            login_throttles::release_login_attempt(&mut conn, &email_hmac, now, LOGIN_MAX_FAILURES)
-                .await?;
+            login_throttles::release_login_attempt(
+                &mut conn,
+                &email_hmac,
+                ticket,
+                now,
+                LOGIN_MAX_FAILURES,
+            )
+            .await?;
             return Err(AuthError::ServerBusy);
         }
         result => result?,
@@ -48,8 +54,14 @@ pub(crate) async fn login(state: &AppState, credentials: Credentials) -> Result<
     };
     if user.email_verified_at.is_none() {
         let mut conn = state.db.acquire().await?;
-        login_throttles::release_login_attempt(&mut conn, &email_hmac, now, LOGIN_MAX_FAILURES)
-            .await?;
+        login_throttles::release_login_attempt(
+            &mut conn,
+            &email_hmac,
+            ticket,
+            now,
+            LOGIN_MAX_FAILURES,
+        )
+        .await?;
         return Err(AuthError::EmailNotVerified);
     }
 
