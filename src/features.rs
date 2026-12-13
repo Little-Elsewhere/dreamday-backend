@@ -1,2 +1,3 @@
 pub(crate) mod auth;
+pub(crate) mod email_log;
 pub(crate) mod health;
