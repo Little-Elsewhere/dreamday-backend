@@ -2,7 +2,6 @@ use std::ops::RangeInclusive;
 
 use chrono::TimeDelta;
 
-pub(super) const DISPLAY_NAME_LENGTH: RangeInclusive<usize> = 1..=50;
 pub(super) const PASSWORD_LENGTH: RangeInclusive<usize> = 8..=128;
 pub(super) const MAX_LOGIN_PASSWORD_BYTES: usize = 2048;
 

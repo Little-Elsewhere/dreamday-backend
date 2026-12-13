@@ -2,11 +2,12 @@ use serde::Deserialize;
 
 use crate::features::auth::error::AuthFieldError;
 use crate::features::auth::model::{
-    Credentials, DisplayName, EmailAddress, Password, PasswordChange, PasswordReset, Registration,
+    Credentials, EmailAddress, Password, PasswordChange, PasswordReset, Registration,
     normalize_entered_password,
 };
 use crate::http::error::AppError;
 use crate::http::validation::FieldErrors;
+use crate::shared::display_name::DisplayName;
 
 #[derive(Deserialize)]
 pub(crate) struct RegisterRequest {

@@ -1,18 +1,23 @@
 use unicode_normalization::UnicodeNormalization;
 
-use crate::features::auth::constants::DISPLAY_NAME_LENGTH;
-use crate::features::auth::error::AuthFieldError;
+mod error;
+
+use std::ops::RangeInclusive;
+
+pub(crate) use error::DisplayNameError;
+
+const DISPLAY_NAME_LENGTH: RangeInclusive<usize> = 1..=50;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct DisplayName(String);
 
 impl DisplayName {
-    pub(crate) fn parse(value: &str) -> Result<DisplayName, Vec<AuthFieldError>> {
+    pub(crate) fn parse(value: &str) -> Result<DisplayName, Vec<DisplayNameError>> {
         let name: String = value.trim().nfc().collect();
         if DISPLAY_NAME_LENGTH.contains(&name.chars().count()) {
             Ok(DisplayName(name))
         } else {
-            Err(vec![AuthFieldError::DisplayNameLength])
+            Err(vec![DisplayNameError::DisplayNameLength])
         }
     }
 
@@ -40,7 +45,7 @@ mod tests {
         for name in ["", "   ", &"a".repeat(51)] {
             assert_eq!(
                 DisplayName::parse(name).unwrap_err(),
-                vec![AuthFieldError::DisplayNameLength],
+                vec![DisplayNameError::DisplayNameLength],
                 "{name}"
             );
         }

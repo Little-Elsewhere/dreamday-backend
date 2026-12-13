@@ -1,4 +1,5 @@
-use crate::features::auth::model::{DisplayName, EmailAddress, Password};
+use crate::features::auth::model::{EmailAddress, Password};
+use crate::shared::display_name::DisplayName;
 
 #[derive(Debug)]
 pub(crate) struct Registration {
