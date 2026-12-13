@@ -332,3 +332,45 @@ async fn user_auth_s46_stores_no_plaintext_email_or_display_name(db: PgPool) {
     assert_eq!(again.status, StatusCode::ACCEPTED);
     assert_eq!(count_users(&app).await, 1);
 }
+
+async fn register_verified_and_get_account_notice(app: &TestApp) -> helpers::TestResponse {
+    let first = register(app, "an@example.com", VALID_PASSWORD, "An").await;
+    app.wait_for_emails(1).await;
+    sqlx::query("UPDATE users SET email_verified_at = now()")
+        .execute(&app.db)
+        .await
+        .unwrap();
+    register(app, "an@example.com", VALID_PASSWORD, "An").await;
+    app.wait_for_emails(2).await;
+    first
+}
+
+#[sqlx::test]
+async fn user_auth_s62_a_repeat_registration_within_60_seconds_sends_no_notice(db: PgPool) {
+    let app = helpers::build_test_app(db);
+    let first = register_verified_and_get_account_notice(&app).await;
+    app.clock
+        .set(helpers::get_start_time() + TimeDelta::seconds(30));
+
+    let response = register(&app, "an@example.com", VALID_PASSWORD, "An").await;
+
+    assert_eq!(response.status, first.status);
+    assert_eq!(response.body, first.body);
+    assert_eq!(app.finish_background_tasks().await.len(), 2);
+}
+
+#[sqlx::test]
+async fn user_auth_s63_a_repeat_registration_after_60_seconds_sends_the_notice_again(db: PgPool) {
+    let app = helpers::build_test_app(db);
+    register_verified_and_get_account_notice(&app).await;
+    app.clock
+        .set(helpers::get_start_time() + TimeDelta::seconds(61));
+
+    register(&app, "an@example.com", VALID_PASSWORD, "An").await;
+
+    let emails = app.finish_background_tasks().await;
+    assert_eq!(emails.len(), 3);
+    assert_eq!(emails[2].to, "an@example.com");
+    assert!(emails[2].body.contains(&format!("{APP_URL}/en/login")));
+    assert!(!emails[2].body.contains("verify-email"));
+}
