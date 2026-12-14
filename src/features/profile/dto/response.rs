@@ -25,17 +25,19 @@ impl MeResponse {
     }
 }
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "public trip views in add-trips show authors with it"
-    )
-)]
 #[derive(Serialize)]
 pub(crate) struct PublicProfile {
     pub(crate) display_name: String,
     pub(crate) avatar_url: Option<String>,
+}
+
+impl PublicProfile {
+    pub(crate) fn new(account: Account, media_public_url: &str) -> PublicProfile {
+        PublicProfile {
+            avatar_url: avatar_url(account.avatar_key.as_deref(), media_public_url),
+            display_name: account.display_name,
+        }
+    }
 }
 
 fn avatar_url(avatar_key: Option<&str>, media_public_url: &str) -> Option<String> {
