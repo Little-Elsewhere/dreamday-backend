@@ -17,6 +17,8 @@ pub(crate) enum TripFieldError {
 pub(crate) enum TripError {
     #[error("the trip does not exist or is not visible to the caller")]
     NotFound,
+    #[error("only the owner may do this")]
+    OwnerOnly,
     #[error(transparent)]
     Auth(#[from] AuthError),
     #[error(transparent)]
@@ -27,6 +29,7 @@ impl From<TripError> for AppError {
     fn from(error: TripError) -> AppError {
         match error {
             TripError::NotFound => AppError::NotFound,
+            TripError::OwnerOnly => AppError::Forbidden("trip_owner_only"),
             TripError::Auth(error) => AppError::from(error),
             TripError::Database(error) => AppError::from(error),
         }

@@ -4,7 +4,9 @@ use axum::http::StatusCode;
 
 use crate::app::AppState;
 use crate::features::auth::CurrentUser;
-use crate::features::trips::dto::{PublicTripResponse, TripRequest, TripResponse};
+use crate::features::trips::dto::{
+    PublicTripResponse, TripRequest, TripResponse, VisibilityRequest,
+};
 use crate::features::trips::extract::TripId;
 use crate::features::trips::model::TripDetails;
 use crate::features::trips::service;
@@ -35,6 +37,29 @@ pub(crate) async fn get_trip(
     TripId(trip_id): TripId,
 ) -> Result<Json<TripResponse>, AppError> {
     let trip = service::get_trip(&state, trip_id, current_user.user_id).await?;
+    Ok(Json(TripResponse::from(trip)))
+}
+
+pub(crate) async fn update_trip(
+    State(state): State<AppState>,
+    current_user: CurrentUser,
+    TripId(trip_id): TripId,
+    AppJson(request): AppJson<TripRequest>,
+) -> Result<Json<TripResponse>, AppError> {
+    let details = TripDetails::try_from(request)?;
+    let trip = service::update_trip(&state, trip_id, current_user.user_id, details).await?;
+    Ok(Json(TripResponse::from(trip)))
+}
+
+pub(crate) async fn change_visibility(
+    State(state): State<AppState>,
+    current_user: CurrentUser,
+    TripId(trip_id): TripId,
+    AppJson(request): AppJson<VisibilityRequest>,
+) -> Result<Json<TripResponse>, AppError> {
+    let trip =
+        service::change_visibility(&state, trip_id, current_user.user_id, request.visibility)
+            .await?;
     Ok(Json(TripResponse::from(trip)))
 }
 

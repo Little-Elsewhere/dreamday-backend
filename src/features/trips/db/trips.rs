@@ -113,3 +113,73 @@ pub(crate) async fn find_public_trip(
     .fetch_optional(conn)
     .await
 }
+
+pub(crate) async fn lock_member_trip(
+    conn: &mut PgConnection,
+    trip_id: Uuid,
+    user_id: Uuid,
+) -> Result<Option<MemberTrip>, sqlx::Error> {
+    sqlx::query_as!(
+        MemberTrip,
+        r#"SELECT t.id, t.name, t.destination, t.description, t.start_date, t.end_date,
+                  t.default_timezone, t.currency, t.visibility AS "visibility: Visibility",
+                  m.role AS "role: TripRole", t.created_at, t.updated_at, t.deleted_at
+           FROM trips t JOIN trip_members m ON m.trip_id = t.id
+           WHERE t.id = $1 AND m.user_id = $2 AND t.deleted_at IS NULL
+           FOR UPDATE OF t"#,
+        trip_id,
+        user_id
+    )
+    .fetch_optional(conn)
+    .await
+}
+
+pub(crate) async fn update_trip_details(
+    conn: &mut PgConnection,
+    trip_id: Uuid,
+    details: &TripDetails,
+    updated_at: DateTime<Utc>,
+) -> Result<MemberTrip, sqlx::Error> {
+    sqlx::query_as!(
+        MemberTrip,
+        r#"UPDATE trips
+           SET name = $2, destination = $3, description = $4, start_date = $5, end_date = $6,
+               default_timezone = $7, currency = $8, updated_at = $9
+           WHERE id = $1
+           RETURNING id, name, destination, description, start_date, end_date, default_timezone,
+                     currency, visibility AS "visibility: Visibility",
+                     'owner' AS "role!: TripRole", created_at, updated_at, deleted_at"#,
+        trip_id,
+        details.name.as_str(),
+        details.destination.as_ref().map(|value| value.as_str()),
+        details.description.as_ref().map(|value| value.as_str()),
+        details.dates.start(),
+        details.dates.end(),
+        details.default_timezone.as_str(),
+        details.currency.as_str(),
+        updated_at
+    )
+    .fetch_one(conn)
+    .await
+}
+
+pub(crate) async fn update_trip_visibility(
+    conn: &mut PgConnection,
+    trip_id: Uuid,
+    visibility: Visibility,
+    updated_at: DateTime<Utc>,
+) -> Result<MemberTrip, sqlx::Error> {
+    sqlx::query_as!(
+        MemberTrip,
+        r#"UPDATE trips SET visibility = $2, updated_at = $3
+           WHERE id = $1
+           RETURNING id, name, destination, description, start_date, end_date, default_timezone,
+                     currency, visibility AS "visibility: Visibility",
+                     'owner' AS "role!: TripRole", created_at, updated_at, deleted_at"#,
+        trip_id,
+        visibility as Visibility,
+        updated_at
+    )
+    .fetch_one(conn)
+    .await
+}
