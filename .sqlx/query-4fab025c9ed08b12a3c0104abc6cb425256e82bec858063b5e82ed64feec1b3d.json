@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.role AS \"role: TripRole\"\n           FROM trips t JOIN trip_members m ON m.trip_id = t.id\n           WHERE t.id = $1 AND m.user_id = $2 AND t.deleted_at IS NULL\n           FOR UPDATE OF t",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "role: TripRole",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_members",
+            "name": "role"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4fab025c9ed08b12a3c0104abc6cb425256e82bec858063b5e82ed64feec1b3d"
+}

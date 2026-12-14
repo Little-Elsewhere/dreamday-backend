@@ -4,7 +4,7 @@ use crate::app::AppState;
 use crate::features::trips::db;
 use crate::features::trips::db::trips::MemberTrip;
 use crate::features::trips::error::TripError;
-use crate::features::trips::model::TripDetails;
+use crate::features::trips::model::{TripDetails, Visibility};
 use crate::features::trips::service::owned_trip::lock_owned_trip;
 
 pub(crate) async fn update_trip(
@@ -16,7 +16,23 @@ pub(crate) async fn update_trip(
     let now = state.clock.now();
     let mut tx = state.db.begin().await?;
     lock_owned_trip(&mut tx, trip_id, user_id).await?;
-    let trip = db::trips::update_trip_details(&mut tx, trip_id, &details, now).await?;
+    db::trips::update_trip_details(&mut tx, trip_id, &details, now).await?;
+    let trip = db::trips::find_member_trip(&mut tx, trip_id, user_id).await?;
     tx.commit().await?;
-    Ok(trip)
+    trip.ok_or(TripError::NotFound)
+}
+
+pub(crate) async fn change_visibility(
+    state: &AppState,
+    trip_id: Uuid,
+    user_id: Uuid,
+    visibility: Visibility,
+) -> Result<MemberTrip, TripError> {
+    let now = state.clock.now();
+    let mut tx = state.db.begin().await?;
+    lock_owned_trip(&mut tx, trip_id, user_id).await?;
+    db::trips::update_trip_visibility(&mut tx, trip_id, visibility, now).await?;
+    let trip = db::trips::find_member_trip(&mut tx, trip_id, user_id).await?;
+    tx.commit().await?;
+    trip.ok_or(TripError::NotFound)
 }
