@@ -1,5 +1,5 @@
 use axum::Router;
-use axum::routing::get;
+use axum::routing::{get, put};
 
 use crate::app::AppState;
 use crate::features::trips::handlers;
@@ -10,6 +10,10 @@ pub(crate) fn router() -> Router<AppState> {
             "/trips",
             get(handlers::list_trips).post(handlers::create_trip),
         )
-        .route("/trips/{id}", get(handlers::get_trip))
+        .route(
+            "/trips/{id}",
+            get(handlers::get_trip).put(handlers::update_trip),
+        )
+        .route("/trips/{id}/visibility", put(handlers::change_visibility))
         .route("/public/trips/{id}", get(handlers::get_public_trip))
 }

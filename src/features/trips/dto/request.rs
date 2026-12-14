@@ -3,6 +3,7 @@ use serde::Deserialize;
 
 use crate::features::trips::model::{
     CurrencyCode, TimeZoneName, TripDates, TripDescription, TripDestination, TripDetails, TripName,
+    Visibility,
 };
 use crate::http::validation::FieldErrors;
 
@@ -71,4 +72,9 @@ impl TryFrom<TripRequest> for TripDetails {
             }
         }
     }
+}
+
+#[derive(Deserialize)]
+pub(crate) struct VisibilityRequest {
+    pub(crate) visibility: Visibility,
 }
