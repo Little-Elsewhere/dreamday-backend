@@ -1,6 +1,7 @@
 mod create;
 mod edit;
 mod schema;
+mod trash;
 mod view;
 
 use serde_json::{Value, json};
