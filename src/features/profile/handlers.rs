@@ -2,7 +2,6 @@ use axum::Json;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::extract::rejection::BytesRejection;
-use axum::http::StatusCode;
 
 use crate::app::AppState;
 use crate::features::auth::{self, CurrentUser};
@@ -41,13 +40,7 @@ pub(crate) async fn replace_avatar(
     current_user: CurrentUser,
     upload: Result<Bytes, BytesRejection>,
 ) -> Result<Json<MeResponse>, AppError> {
-    let upload = upload.map_err(|rejection| {
-        if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE {
-            AppError::PayloadTooLarge
-        } else {
-            AppError::InvalidBody
-        }
-    })?;
+    let upload = upload?;
     let account = service::replace_avatar(&state, current_user, upload).await?;
     Ok(Json(MeResponse::new(
         account,

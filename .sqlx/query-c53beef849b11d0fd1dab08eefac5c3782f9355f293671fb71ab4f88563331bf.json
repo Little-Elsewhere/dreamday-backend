@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT t.id, t.name, t.destination, t.description, t.start_date, t.end_date,\n                  t.default_timezone, t.currency, t.visibility AS \"visibility: Visibility\",\n                  m.role AS \"role: TripRole\", t.created_at, t.updated_at, t.deleted_at\n           FROM trips t JOIN trip_members m ON m.trip_id = t.id\n           WHERE m.user_id = $1 AND t.deleted_at IS NULL\n           ORDER BY t.start_date DESC, t.created_at DESC",
+  "query": "SELECT t.id, t.name, t.destination, t.description, t.start_date, t.end_date,\n                  t.default_timezone, t.currency, t.visibility AS \"visibility: Visibility\",\n                  m.role AS \"role: TripRole\", t.created_at, t.updated_at, t.deleted_at,\n                  t.cover_key\n           FROM trips t JOIN trip_members m ON m.trip_id = t.id\n           WHERE m.user_id = $1 AND t.deleted_at IS NULL\n           ORDER BY t.start_date DESC, t.created_at DESC",
   "describe": {
     "columns": [
       {
@@ -145,6 +145,17 @@
             "name": "deleted_at"
           }
         }
+      },
+      {
+        "ordinal": 13,
+        "name": "cover_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "cover_key"
+          }
+        }
       }
     ],
     "parameters": {
@@ -165,8 +176,9 @@
       false,
       false,
       false,
+      true,
       true
     ]
   },
-  "hash": "f5989bebc9b96b49d45494ed5d36d1dee699b3a8c35121768714546b0f21c441"
+  "hash": "c53beef849b11d0fd1dab08eefac5c3782f9355f293671fb71ab4f88563331bf"
 }

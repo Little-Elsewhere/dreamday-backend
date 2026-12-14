@@ -3,8 +3,8 @@ use axum::extract::DefaultBodyLimit;
 use axum::routing::{get, put};
 
 use crate::app::AppState;
-use crate::features::profile::constants::MAX_AVATAR_UPLOAD_BYTES;
 use crate::features::profile::handlers;
+use crate::shared::image::MAX_IMAGE_UPLOAD_BYTES;
 
 pub(crate) fn router() -> Router<AppState> {
     Router::new()
@@ -13,6 +13,6 @@ pub(crate) fn router() -> Router<AppState> {
             "/me/avatar",
             put(handlers::replace_avatar)
                 .delete(handlers::remove_avatar)
-                .layer(DefaultBodyLimit::max(MAX_AVATAR_UPLOAD_BYTES)),
+                .layer(DefaultBodyLimit::max(MAX_IMAGE_UPLOAD_BYTES)),
         )
 }
