@@ -7,6 +7,7 @@ pub(super) const APP_URL: &str = "APP_URL";
 pub(super) const MEDIA_PUBLIC_URL: &str = "MEDIA_PUBLIC_URL";
 
 pub(super) const S3_ENDPOINT: &str = "S3_ENDPOINT";
+pub(super) const S3_PUBLIC_ENDPOINT: &str = "S3_PUBLIC_ENDPOINT";
 pub(super) const S3_REGION: &str = "S3_REGION";
 pub(super) const S3_ACCESS_KEY_ID: &str = "S3_ACCESS_KEY_ID";
 pub(super) const S3_SECRET_ACCESS_KEY: &str = "S3_SECRET_ACCESS_KEY";

@@ -26,6 +26,7 @@ cp docker/dev/.env.example docker/dev/.env
 | `APP_URL` | Public URL of the frontend, used for links in emails |
 | `MEDIA_PUBLIC_URL` | Public base URL of the public media bucket; an avatar's URL is this plus its key. Development uses RustFS on `localhost:9000` (also served at `http://media.dreamday.local` by the root stack) |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | S3-compatible storage the backend writes to. Development points at the dev `backend-rustfs` service |
+| `S3_PUBLIC_ENDPOINT` | Storage endpoint the browser reaches; presigned URLs for private images are signed for this host. Development uses `http://localhost:9000` |
 | `S3_PUBLIC_BUCKET`, `S3_PRIVATE_BUCKET` | Bucket for publicly served images (anonymous read) and bucket for private and replaced images (no anonymous access) |
 | `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY` | Only in `docker/dev/.env`; the dev RustFS credentials. Keep them equal to `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. `backend-storage-init` creates both buckets and makes the public one readable at startup |
 | `SMTP_URL`, `SMTP_FROM` | Mail server as a `smtp://` or `smtps://` URL, and the sender. Development sends to the dev `backend-mailpit` service |

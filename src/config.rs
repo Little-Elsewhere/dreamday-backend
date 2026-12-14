@@ -6,7 +6,7 @@ use secrecy::SecretString;
 use crate::config::constants::{
     APP_PORT, APP_URL, DATA_ENCRYPTION_KEY, DATA_HMAC_KEY, DATABASE_URL, DEFAULT_PORT,
     MEDIA_PUBLIC_URL, S3_ACCESS_KEY_ID, S3_ENDPOINT, S3_PRIVATE_BUCKET, S3_PUBLIC_BUCKET,
-    S3_REGION, S3_SECRET_ACCESS_KEY, SMTP_FROM, SMTP_URL,
+    S3_PUBLIC_ENDPOINT, S3_REGION, S3_SECRET_ACCESS_KEY, SMTP_FROM, SMTP_URL,
 };
 use crate::shared::crypto::SecretKey;
 
@@ -28,6 +28,7 @@ pub struct Config {
 #[derive(Debug, Clone)]
 pub struct S3Config {
     pub endpoint: String,
+    pub public_endpoint: String,
     pub region: String,
     pub access_key_id: String,
     pub secret_access_key: SecretString,
@@ -69,6 +70,7 @@ impl Config {
 
         let s3 = S3Config {
             endpoint: read_required(&lookup, S3_ENDPOINT)?,
+            public_endpoint: read_required(&lookup, S3_PUBLIC_ENDPOINT)?,
             region: read_required(&lookup, S3_REGION)?,
             access_key_id: read_required(&lookup, S3_ACCESS_KEY_ID)?,
             secret_access_key: SecretString::from(read_required(&lookup, S3_SECRET_ACCESS_KEY)?),
@@ -125,11 +127,12 @@ mod tests {
     const ENCRYPTION_KEY: &str = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
     const HMAC_KEY: &str = "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=";
 
-    const VALID: [(&str, &str); 13] = [
+    const VALID: [(&str, &str); 14] = [
         ("DATABASE_URL", DATABASE_URL_VALUE),
         ("APP_URL", "https://dreamday.example/"),
         ("MEDIA_PUBLIC_URL", "https://media.dreamday.example/public/"),
         ("S3_ENDPOINT", "https://s3.dreamday.example"),
+        ("S3_PUBLIC_ENDPOINT", "https://media.dreamday.example"),
         ("S3_REGION", "us-east-1"),
         ("S3_ACCESS_KEY_ID", "access-key"),
         ("S3_SECRET_ACCESS_KEY", "s3-access-password"),
@@ -264,6 +267,7 @@ mod tests {
         let config = config_with(&[]).unwrap();
 
         assert_eq!(config.s3.endpoint, "https://s3.dreamday.example");
+        assert_eq!(config.s3.public_endpoint, "https://media.dreamday.example");
         assert_eq!(config.s3.public_bucket, "public");
         assert_eq!(config.s3.private_bucket, "private");
         assert!(!format!("{config:?}").contains("s3-access-password"));
@@ -273,6 +277,7 @@ mod tests {
     fn rejects_missing_storage_settings() {
         for name in [
             "S3_ENDPOINT",
+            "S3_PUBLIC_ENDPOINT",
             "S3_REGION",
             "S3_ACCESS_KEY_ID",
             "S3_SECRET_ACCESS_KEY",
