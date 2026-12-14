@@ -1,9 +1,11 @@
 use chrono::{DateTime, NaiveDate, Utc};
+use serde::Serialize;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
 use crate::features::trips::model::{TripDetails, TripRole, Visibility};
 
+#[derive(Serialize)]
 pub(crate) struct MemberTrip {
     pub(crate) id: Uuid,
     pub(crate) name: String,
@@ -83,8 +85,10 @@ pub(crate) async fn find_member_trip(
     .await
 }
 
+#[derive(Serialize)]
 pub(crate) struct PublicTripRow {
     pub(crate) id: Uuid,
+    #[serde(skip)]
     pub(crate) owner_id: Uuid,
     pub(crate) name: String,
     pub(crate) destination: Option<String>,
