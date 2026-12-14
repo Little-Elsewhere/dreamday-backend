@@ -49,6 +49,7 @@ pub(crate) fn build_test_app(db: PgPool) -> TestApp {
             data_hmac_key: SecretKey::from_base64(HMAC_KEY).unwrap(),
             s3: S3Config {
                 endpoint: String::new(),
+                public_endpoint: String::new(),
                 region: String::new(),
                 access_key_id: String::new(),
                 secret_access_key: SecretString::from(""),

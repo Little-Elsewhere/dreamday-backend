@@ -1,62 +1,92 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
+use std::time::Duration;
 
 use async_trait::async_trait;
 
-use crate::infra::storage::{Storage, StorageError};
+use crate::infra::storage::{Storage, StorageArea, StorageError};
+
+pub const FAKE_PRESIGN_BASE_URL: &str = "https://private.storage.test";
+
+type StoredFile = (Vec<u8>, String);
 
 #[derive(Default)]
 pub struct FakeStorage {
-    public: Mutex<HashMap<String, (Vec<u8>, String)>>,
-    private: Mutex<HashMap<String, Vec<u8>>>,
+    files: Mutex<HashMap<(StorageArea, String), StoredFile>>,
 }
 
 impl FakeStorage {
-    pub fn public_object(&self, key: &str) -> Option<(Vec<u8>, String)> {
-        self.public.lock().unwrap().get(key).cloned()
+    pub fn object(&self, area: StorageArea, key: &str) -> Option<StoredFile> {
+        self.files
+            .lock()
+            .unwrap()
+            .get(&(area, key.to_string()))
+            .cloned()
+    }
+
+    pub fn public_object(&self, key: &str) -> Option<StoredFile> {
+        self.object(StorageArea::Public, key)
     }
 
     pub fn private_object(&self, key: &str) -> Option<Vec<u8>> {
-        self.private.lock().unwrap().get(key).cloned()
+        self.object(StorageArea::Private, key)
+            .map(|(bytes, _)| bytes)
+    }
+
+    pub fn keys(&self, area: StorageArea) -> Vec<String> {
+        self.files
+            .lock()
+            .unwrap()
+            .keys()
+            .filter(|(stored_area, _)| *stored_area == area)
+            .map(|(_, key)| key.clone())
+            .collect()
     }
 
     pub fn public_keys(&self) -> Vec<String> {
-        self.public.lock().unwrap().keys().cloned().collect()
+        self.keys(StorageArea::Public)
     }
 }
 
 #[async_trait]
 impl Storage for FakeStorage {
-    async fn put_public(
+    async fn put(
         &self,
+        area: StorageArea,
         key: &str,
         bytes: Vec<u8>,
         content_type: &str,
     ) -> Result<(), StorageError> {
-        self.public
+        self.files
             .lock()
             .unwrap()
-            .insert(key.to_string(), (bytes, content_type.to_string()));
+            .insert((area, key.to_string()), (bytes, content_type.to_string()));
         Ok(())
     }
 
-    async fn move_to_private(
+    async fn move_file(
         &self,
-        public_key: &str,
-        private_key: &str,
+        (from_area, from_key): (StorageArea, &str),
+        (to_area, to_key): (StorageArea, &str),
     ) -> Result<(), StorageError> {
-        let (bytes, _) = self
-            .public
-            .lock()
-            .unwrap()
-            .remove(public_key)
+        let mut files = self.files.lock().unwrap();
+        let file = files
+            .remove(&(from_area, from_key.to_string()))
             .ok_or_else(|| {
-                StorageError::Request(format!("no public object {public_key}").into())
+                StorageError::Request(format!("no {from_area:?} object {from_key}").into())
             })?;
-        self.private
-            .lock()
-            .unwrap()
-            .insert(private_key.to_string(), bytes);
+        files.insert((to_area, to_key.to_string()), file);
         Ok(())
+    }
+
+    async fn presign_private_get(
+        &self,
+        key: &str,
+        expires_in: Duration,
+    ) -> Result<String, StorageError> {
+        Ok(format!(
+            "{FAKE_PRESIGN_BASE_URL}/{key}?expires_in={}",
+            expires_in.as_secs()
+        ))
     }
 }

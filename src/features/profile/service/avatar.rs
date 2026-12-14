@@ -5,6 +5,7 @@ use crate::app::AppState;
 use crate::features::auth::{self, Account, CurrentUser};
 use crate::features::profile::error::ProfileError;
 use crate::features::profile::media::avatar::render_avatar;
+use crate::infra::storage::StorageArea;
 
 pub(crate) async fn replace_avatar(
     state: &AppState,
@@ -16,7 +17,10 @@ pub(crate) async fn replace_avatar(
         .run(move || render_avatar(&upload))
         .await??;
     let key = format!("avatars/{}.webp", Uuid::new_v4());
-    state.storage.put_public(&key, avatar, "image/webp").await?;
+    state
+        .storage
+        .put(StorageArea::Public, &key, avatar, "image/webp")
+        .await?;
     let (account, previous) =
         auth::replace_avatar_key(state, current_user.user_id, Some(key)).await?;
     archive(state, current_user.user_id, previous).await;
@@ -37,7 +41,14 @@ async fn archive(state: &AppState, user_id: Uuid, previous: Option<String>) {
         return;
     };
     let archived = format!("archive/avatars/{user_id}/{key}");
-    if let Err(error) = state.storage.move_to_private(&key, &archived).await {
+    if let Err(error) = state
+        .storage
+        .move_file(
+            (StorageArea::Public, &key),
+            (StorageArea::Private, &archived),
+        )
+        .await
+    {
         tracing::error!(%error, key, "replaced avatar was not archived");
     }
 }
