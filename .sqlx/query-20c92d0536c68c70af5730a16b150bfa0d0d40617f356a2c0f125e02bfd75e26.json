@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, name, destination, description, start_date, end_date, default_timezone,\n                  currency, visibility AS \"visibility: Visibility\",\n                  'owner' AS \"role!: TripRole\", created_at, updated_at, deleted_at\n           FROM trips\n           WHERE owner_id = $1 AND deleted_at IS NOT NULL\n           ORDER BY deleted_at DESC",
+  "query": "SELECT id, name, destination, description, start_date, end_date, default_timezone,\n                  currency, visibility AS \"visibility: Visibility\",\n                  'owner' AS \"role!: TripRole\", created_at, updated_at, deleted_at, cover_key\n           FROM trips\n           WHERE owner_id = $1 AND deleted_at IS NOT NULL\n           ORDER BY deleted_at DESC",
   "describe": {
     "columns": [
       {
@@ -140,6 +140,17 @@
             "name": "deleted_at"
           }
         }
+      },
+      {
+        "ordinal": 13,
+        "name": "cover_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "cover_key"
+          }
+        }
       }
     ],
     "parameters": {
@@ -160,8 +171,9 @@
       null,
       false,
       false,
+      true,
       true
     ]
   },
-  "hash": "f73873f223e007d53a037aae2ea60e52d7920a15baf5adb19af8c08f5e90c408"
+  "hash": "20c92d0536c68c70af5730a16b150bfa0d0d40617f356a2c0f125e02bfd75e26"
 }

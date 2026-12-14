@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, owner_id, name, destination, description, start_date, end_date,\n                default_timezone, currency\n         FROM trips\n         WHERE id = $1 AND visibility = 'public' AND deleted_at IS NULL",
+  "query": "SELECT id, owner_id, name, destination, description, start_date, end_date,\n                default_timezone, currency, cover_key\n         FROM trips\n         WHERE id = $1 AND visibility = 'public' AND deleted_at IS NULL",
   "describe": {
     "columns": [
       {
@@ -101,6 +101,17 @@
             "name": "currency"
           }
         }
+      },
+      {
+        "ordinal": 9,
+        "name": "cover_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "cover_key"
+          }
+        }
       }
     ],
     "parameters": {
@@ -117,8 +128,9 @@
       false,
       false,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "02448b704c884a65df7059a7a6790d362c2fb008c5c617f49025372562184adf"
+  "hash": "d7363e0ec3e6a38e2b3bced222d29cd1ba08c0bb40a58e737d976e2784946217"
 }

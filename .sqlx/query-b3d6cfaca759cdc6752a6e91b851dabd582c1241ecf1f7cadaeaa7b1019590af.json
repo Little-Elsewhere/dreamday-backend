@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.role AS \"role: TripRole\", t.visibility AS \"visibility: Visibility\", t.cover_key\n           FROM trips t JOIN trip_members m ON m.trip_id = t.id\n           WHERE t.id = $1 AND m.user_id = $2 AND t.deleted_at IS NULL\n           FOR UPDATE OF t",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "role: TripRole",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_members",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "visibility: Visibility",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "visibility"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "cover_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "cover_key"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "b3d6cfaca759cdc6752a6e91b851dabd582c1241ecf1f7cadaeaa7b1019590af"
+}

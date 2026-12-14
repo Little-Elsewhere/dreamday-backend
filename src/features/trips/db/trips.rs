@@ -20,6 +20,8 @@ pub(crate) struct MemberTrip {
     pub(crate) created_at: DateTime<Utc>,
     pub(crate) updated_at: DateTime<Utc>,
     pub(crate) deleted_at: Option<DateTime<Utc>>,
+    #[serde(skip)]
+    pub(crate) cover_key: Option<String>,
 }
 
 pub(crate) async fn insert_trip(
@@ -56,7 +58,8 @@ pub(crate) async fn list_member_trips(
         MemberTrip,
         r#"SELECT t.id, t.name, t.destination, t.description, t.start_date, t.end_date,
                   t.default_timezone, t.currency, t.visibility AS "visibility: Visibility",
-                  m.role AS "role: TripRole", t.created_at, t.updated_at, t.deleted_at
+                  m.role AS "role: TripRole", t.created_at, t.updated_at, t.deleted_at,
+                  t.cover_key
            FROM trips t JOIN trip_members m ON m.trip_id = t.id
            WHERE m.user_id = $1 AND t.deleted_at IS NULL
            ORDER BY t.start_date DESC, t.created_at DESC"#,
@@ -75,7 +78,8 @@ pub(crate) async fn find_member_trip(
         MemberTrip,
         r#"SELECT t.id, t.name, t.destination, t.description, t.start_date, t.end_date,
                   t.default_timezone, t.currency, t.visibility AS "visibility: Visibility",
-                  m.role AS "role: TripRole", t.created_at, t.updated_at, t.deleted_at
+                  m.role AS "role: TripRole", t.created_at, t.updated_at, t.deleted_at,
+                  t.cover_key
            FROM trips t JOIN trip_members m ON m.trip_id = t.id
            WHERE t.id = $1 AND m.user_id = $2 AND t.deleted_at IS NULL"#,
         trip_id,
@@ -97,6 +101,8 @@ pub(crate) struct PublicTripRow {
     pub(crate) end_date: NaiveDate,
     pub(crate) default_timezone: String,
     pub(crate) currency: String,
+    #[serde(skip)]
+    pub(crate) cover_key: Option<String>,
 }
 
 pub(crate) async fn find_public_trip(
@@ -106,7 +112,7 @@ pub(crate) async fn find_public_trip(
     sqlx::query_as!(
         PublicTripRow,
         "SELECT id, owner_id, name, destination, description, start_date, end_date,
-                default_timezone, currency
+                default_timezone, currency, cover_key
          FROM trips
          WHERE id = $1 AND visibility = 'public' AND deleted_at IS NULL",
         trip_id
@@ -115,13 +121,20 @@ pub(crate) async fn find_public_trip(
     .await
 }
 
-pub(crate) async fn lock_member_role(
+pub(crate) struct TripAccess {
+    pub(crate) role: TripRole,
+    pub(crate) visibility: Visibility,
+    pub(crate) cover_key: Option<String>,
+}
+
+pub(crate) async fn lock_trip_access(
     conn: &mut PgConnection,
     trip_id: Uuid,
     user_id: Uuid,
-) -> Result<Option<TripRole>, sqlx::Error> {
-    sqlx::query_scalar!(
-        r#"SELECT m.role AS "role: TripRole"
+) -> Result<Option<TripAccess>, sqlx::Error> {
+    sqlx::query_as!(
+        TripAccess,
+        r#"SELECT m.role AS "role: TripRole", t.visibility AS "visibility: Visibility", t.cover_key
            FROM trips t JOIN trip_members m ON m.trip_id = t.id
            WHERE t.id = $1 AND m.user_id = $2 AND t.deleted_at IS NULL
            FOR UPDATE OF t"#,
@@ -130,6 +143,23 @@ pub(crate) async fn lock_member_role(
     )
     .fetch_optional(conn)
     .await
+}
+
+pub(crate) async fn update_trip_cover_key(
+    conn: &mut PgConnection,
+    trip_id: Uuid,
+    cover_key: Option<&str>,
+    updated_at: DateTime<Utc>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE trips SET cover_key = $2, updated_at = $3 WHERE id = $1",
+        trip_id,
+        cover_key,
+        updated_at
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 pub(crate) async fn update_trip_details(
@@ -183,7 +213,7 @@ pub(crate) async fn list_deleted_trips(
         MemberTrip,
         r#"SELECT id, name, destination, description, start_date, end_date, default_timezone,
                   currency, visibility AS "visibility: Visibility",
-                  'owner' AS "role!: TripRole", created_at, updated_at, deleted_at
+                  'owner' AS "role!: TripRole", created_at, updated_at, deleted_at, cover_key
            FROM trips
            WHERE owner_id = $1 AND deleted_at IS NOT NULL
            ORDER BY deleted_at DESC"#,
