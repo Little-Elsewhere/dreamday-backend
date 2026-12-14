@@ -31,6 +31,14 @@ pub(crate) async fn list_trips(
     Ok(Json(trips.into_iter().map(TripResponse::from).collect()))
 }
 
+pub(crate) async fn list_deleted_trips(
+    State(state): State<AppState>,
+    current_user: CurrentUser,
+) -> Result<Json<Vec<TripResponse>>, AppError> {
+    let trips = service::list_deleted_trips(&state, current_user.user_id).await?;
+    Ok(Json(trips.into_iter().map(TripResponse::from).collect()))
+}
+
 pub(crate) async fn get_trip(
     State(state): State<AppState>,
     current_user: CurrentUser,
@@ -60,6 +68,24 @@ pub(crate) async fn change_visibility(
     let trip =
         service::change_visibility(&state, trip_id, current_user.user_id, request.visibility)
             .await?;
+    Ok(Json(TripResponse::from(trip)))
+}
+
+pub(crate) async fn delete_trip(
+    State(state): State<AppState>,
+    current_user: CurrentUser,
+    TripId(trip_id): TripId,
+) -> Result<StatusCode, AppError> {
+    service::delete_trip(&state, trip_id, current_user.user_id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub(crate) async fn restore_trip(
+    State(state): State<AppState>,
+    current_user: CurrentUser,
+    TripId(trip_id): TripId,
+) -> Result<Json<TripResponse>, AppError> {
+    let trip = service::restore_trip(&state, trip_id, current_user.user_id).await?;
     Ok(Json(TripResponse::from(trip)))
 }
 
