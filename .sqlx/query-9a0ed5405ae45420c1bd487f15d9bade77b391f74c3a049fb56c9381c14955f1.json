@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE trips\n         SET name = $2, destination = $3, description = $4, start_date = $5, end_date = $6,\n             default_timezone = $7, currency = $8, updated_at = $9\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Date",
+        "Date",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9a0ed5405ae45420c1bd487f15d9bade77b391f74c3a049fb56c9381c14955f1"
+}

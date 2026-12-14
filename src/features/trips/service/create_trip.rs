@@ -13,8 +13,9 @@ pub(crate) async fn create_trip(
 ) -> Result<MemberTrip, TripError> {
     let now = state.clock.now();
     let mut tx = state.db.begin().await?;
-    let trip = db::trips::insert_trip(&mut tx, owner_id, &details, now).await?;
-    db::trip_members::insert_member(&mut tx, trip.id, owner_id, TripRole::Owner, now).await?;
+    let trip_id = db::trips::insert_trip(&mut tx, owner_id, &details, now).await?;
+    db::trip_members::insert_member(&mut tx, trip_id, owner_id, TripRole::Owner, now).await?;
+    let trip = db::trips::find_member_trip(&mut tx, trip_id, owner_id).await?;
     tx.commit().await?;
-    Ok(trip)
+    trip.ok_or(TripError::NotFound)
 }

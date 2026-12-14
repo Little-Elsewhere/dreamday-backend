@@ -25,15 +25,12 @@ pub(crate) async fn insert_trip(
     owner_id: Uuid,
     details: &TripDetails,
     created_at: DateTime<Utc>,
-) -> Result<MemberTrip, sqlx::Error> {
-    sqlx::query_as!(
-        MemberTrip,
-        r#"INSERT INTO trips (owner_id, name, destination, description, start_date, end_date,
-                              default_timezone, currency, visibility, created_at, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
-           RETURNING id, name, destination, description, start_date, end_date, default_timezone,
-                     currency, visibility AS "visibility: Visibility",
-                     'owner' AS "role!: TripRole", created_at, updated_at, deleted_at"#,
+) -> Result<Uuid, sqlx::Error> {
+    sqlx::query_scalar!(
+        "INSERT INTO trips (owner_id, name, destination, description, start_date, end_date,
+                            default_timezone, currency, visibility, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+         RETURNING id",
         owner_id,
         details.name.as_str(),
         details.destination.as_ref().map(|value| value.as_str()),
@@ -114,16 +111,13 @@ pub(crate) async fn find_public_trip(
     .await
 }
 
-pub(crate) async fn lock_member_trip(
+pub(crate) async fn lock_member_role(
     conn: &mut PgConnection,
     trip_id: Uuid,
     user_id: Uuid,
-) -> Result<Option<MemberTrip>, sqlx::Error> {
-    sqlx::query_as!(
-        MemberTrip,
-        r#"SELECT t.id, t.name, t.destination, t.description, t.start_date, t.end_date,
-                  t.default_timezone, t.currency, t.visibility AS "visibility: Visibility",
-                  m.role AS "role: TripRole", t.created_at, t.updated_at, t.deleted_at
+) -> Result<Option<TripRole>, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT m.role AS "role: TripRole"
            FROM trips t JOIN trip_members m ON m.trip_id = t.id
            WHERE t.id = $1 AND m.user_id = $2 AND t.deleted_at IS NULL
            FOR UPDATE OF t"#,
@@ -139,16 +133,12 @@ pub(crate) async fn update_trip_details(
     trip_id: Uuid,
     details: &TripDetails,
     updated_at: DateTime<Utc>,
-) -> Result<MemberTrip, sqlx::Error> {
-    sqlx::query_as!(
-        MemberTrip,
-        r#"UPDATE trips
-           SET name = $2, destination = $3, description = $4, start_date = $5, end_date = $6,
-               default_timezone = $7, currency = $8, updated_at = $9
-           WHERE id = $1
-           RETURNING id, name, destination, description, start_date, end_date, default_timezone,
-                     currency, visibility AS "visibility: Visibility",
-                     'owner' AS "role!: TripRole", created_at, updated_at, deleted_at"#,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE trips
+         SET name = $2, destination = $3, description = $4, start_date = $5, end_date = $6,
+             default_timezone = $7, currency = $8, updated_at = $9
+         WHERE id = $1",
         trip_id,
         details.name.as_str(),
         details.destination.as_ref().map(|value| value.as_str()),
@@ -159,8 +149,9 @@ pub(crate) async fn update_trip_details(
         details.currency.as_str(),
         updated_at
     )
-    .fetch_one(conn)
-    .await
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 pub(crate) async fn update_trip_visibility(
@@ -168,20 +159,16 @@ pub(crate) async fn update_trip_visibility(
     trip_id: Uuid,
     visibility: Visibility,
     updated_at: DateTime<Utc>,
-) -> Result<MemberTrip, sqlx::Error> {
-    sqlx::query_as!(
-        MemberTrip,
-        r#"UPDATE trips SET visibility = $2, updated_at = $3
-           WHERE id = $1
-           RETURNING id, name, destination, description, start_date, end_date, default_timezone,
-                     currency, visibility AS "visibility: Visibility",
-                     'owner' AS "role!: TripRole", created_at, updated_at, deleted_at"#,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE trips SET visibility = $2, updated_at = $3 WHERE id = $1",
         trip_id,
         visibility as Visibility,
         updated_at
     )
-    .fetch_one(conn)
-    .await
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 pub(crate) async fn list_deleted_trips(
@@ -221,17 +208,14 @@ pub(crate) async fn update_deleted_trip_restored(
     conn: &mut PgConnection,
     trip_id: Uuid,
     owner_id: Uuid,
-) -> Result<Option<MemberTrip>, sqlx::Error> {
-    sqlx::query_as!(
-        MemberTrip,
-        r#"UPDATE trips SET deleted_at = NULL
-           WHERE id = $1 AND owner_id = $2 AND deleted_at IS NOT NULL
-           RETURNING id, name, destination, description, start_date, end_date, default_timezone,
-                     currency, visibility AS "visibility: Visibility",
-                     'owner' AS "role!: TripRole", created_at, updated_at, deleted_at"#,
+) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query!(
+        "UPDATE trips SET deleted_at = NULL
+         WHERE id = $1 AND owner_id = $2 AND deleted_at IS NOT NULL",
         trip_id,
         owner_id
     )
-    .fetch_optional(conn)
-    .await
+    .execute(conn)
+    .await?;
+    Ok(result.rows_affected() == 1)
 }
