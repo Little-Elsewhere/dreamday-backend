@@ -183,3 +183,55 @@ pub(crate) async fn update_trip_visibility(
     .fetch_one(conn)
     .await
 }
+
+pub(crate) async fn list_deleted_trips(
+    conn: &mut PgConnection,
+    owner_id: Uuid,
+) -> Result<Vec<MemberTrip>, sqlx::Error> {
+    sqlx::query_as!(
+        MemberTrip,
+        r#"SELECT id, name, destination, description, start_date, end_date, default_timezone,
+                  currency, visibility AS "visibility: Visibility",
+                  'owner' AS "role!: TripRole", created_at, updated_at, deleted_at
+           FROM trips
+           WHERE owner_id = $1 AND deleted_at IS NOT NULL
+           ORDER BY deleted_at DESC"#,
+        owner_id
+    )
+    .fetch_all(conn)
+    .await
+}
+
+pub(crate) async fn update_trip_deleted_at(
+    conn: &mut PgConnection,
+    trip_id: Uuid,
+    deleted_at: DateTime<Utc>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE trips SET deleted_at = $2 WHERE id = $1",
+        trip_id,
+        deleted_at
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+pub(crate) async fn update_deleted_trip_restored(
+    conn: &mut PgConnection,
+    trip_id: Uuid,
+    owner_id: Uuid,
+) -> Result<Option<MemberTrip>, sqlx::Error> {
+    sqlx::query_as!(
+        MemberTrip,
+        r#"UPDATE trips SET deleted_at = NULL
+           WHERE id = $1 AND owner_id = $2 AND deleted_at IS NOT NULL
+           RETURNING id, name, destination, description, start_date, end_date, default_timezone,
+                     currency, visibility AS "visibility: Visibility",
+                     'owner' AS "role!: TripRole", created_at, updated_at, deleted_at"#,
+        trip_id,
+        owner_id
+    )
+    .fetch_optional(conn)
+    .await
+}
