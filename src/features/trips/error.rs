@@ -15,6 +15,8 @@ pub(crate) enum TripFieldError {
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum TripError {
+    #[error("the trip does not exist or is not visible to the caller")]
+    NotFound,
     #[error(transparent)]
     Auth(#[from] AuthError),
     #[error(transparent)]
@@ -24,6 +26,7 @@ pub(crate) enum TripError {
 impl From<TripError> for AppError {
     fn from(error: TripError) -> AppError {
         match error {
+            TripError::NotFound => AppError::NotFound,
             TripError::Auth(error) => AppError::from(error),
             TripError::Database(error) => AppError::from(error),
         }

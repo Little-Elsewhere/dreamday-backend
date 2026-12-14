@@ -48,3 +48,68 @@ pub(crate) async fn insert_trip(
     .fetch_one(conn)
     .await
 }
+
+pub(crate) async fn list_member_trips(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+) -> Result<Vec<MemberTrip>, sqlx::Error> {
+    sqlx::query_as!(
+        MemberTrip,
+        r#"SELECT t.id, t.name, t.destination, t.description, t.start_date, t.end_date,
+                  t.default_timezone, t.currency, t.visibility AS "visibility: Visibility",
+                  m.role AS "role: TripRole", t.created_at, t.updated_at, t.deleted_at
+           FROM trips t JOIN trip_members m ON m.trip_id = t.id
+           WHERE m.user_id = $1 AND t.deleted_at IS NULL
+           ORDER BY t.start_date DESC, t.created_at DESC"#,
+        user_id
+    )
+    .fetch_all(conn)
+    .await
+}
+
+pub(crate) async fn find_member_trip(
+    conn: &mut PgConnection,
+    trip_id: Uuid,
+    user_id: Uuid,
+) -> Result<Option<MemberTrip>, sqlx::Error> {
+    sqlx::query_as!(
+        MemberTrip,
+        r#"SELECT t.id, t.name, t.destination, t.description, t.start_date, t.end_date,
+                  t.default_timezone, t.currency, t.visibility AS "visibility: Visibility",
+                  m.role AS "role: TripRole", t.created_at, t.updated_at, t.deleted_at
+           FROM trips t JOIN trip_members m ON m.trip_id = t.id
+           WHERE t.id = $1 AND m.user_id = $2 AND t.deleted_at IS NULL"#,
+        trip_id,
+        user_id
+    )
+    .fetch_optional(conn)
+    .await
+}
+
+pub(crate) struct PublicTripRow {
+    pub(crate) id: Uuid,
+    pub(crate) owner_id: Uuid,
+    pub(crate) name: String,
+    pub(crate) destination: Option<String>,
+    pub(crate) description: Option<String>,
+    pub(crate) start_date: NaiveDate,
+    pub(crate) end_date: NaiveDate,
+    pub(crate) default_timezone: String,
+    pub(crate) currency: String,
+}
+
+pub(crate) async fn find_public_trip(
+    conn: &mut PgConnection,
+    trip_id: Uuid,
+) -> Result<Option<PublicTripRow>, sqlx::Error> {
+    sqlx::query_as!(
+        PublicTripRow,
+        "SELECT id, owner_id, name, destination, description, start_date, end_date,
+                default_timezone, currency
+         FROM trips
+         WHERE id = $1 AND visibility = 'public' AND deleted_at IS NULL",
+        trip_id
+    )
+    .fetch_optional(conn)
+    .await
+}
