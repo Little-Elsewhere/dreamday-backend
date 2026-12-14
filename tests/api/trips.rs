@@ -1,4 +1,5 @@
 mod create;
+mod edit;
 mod schema;
 mod view;
 
@@ -100,4 +101,20 @@ pub(crate) async fn get_as(app: &TestApp, path: &str, token: Option<&str>) -> Te
 pub(crate) fn assert_not_found(response: &TestResponse) {
     assert_eq!(response.status, axum::http::StatusCode::NOT_FOUND);
     assert_eq!(response.json(), json!({ "code": "not_found" }));
+}
+
+pub(crate) async fn send_as(
+    app: &TestApp,
+    method: &str,
+    path: &str,
+    token: &str,
+    body: Value,
+) -> TestResponse {
+    app.send_json_with_authorization(method, path, &format!("Bearer {token}"), body)
+        .await
+}
+
+pub(crate) fn assert_owner_only(response: &TestResponse) {
+    assert_eq!(response.status, axum::http::StatusCode::FORBIDDEN);
+    assert_eq!(response.json(), json!({ "code": "trip_owner_only" }));
 }
